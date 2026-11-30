@@ -15,7 +15,7 @@ const CLIENT = [
 ];
 const LAWYER = [
   ["Get verified", "Sign up, upload your bar enrollment and go live in about 48 hours."],
-  ["Choose your commission", `Start at ${MIN_COMMISSION}%. Share more to rank higher and receive more cases.`],
+  ["Choose your aggregator service charge", `Start at ${MIN_COMMISSION}%. Share more to rank higher and receive more cases.`],
   ["Accept paid cases", "Every request is already paid. Get payouts to your bank account."],
 ];
 

@@ -13,9 +13,9 @@ const CLIENT_STEPS = [
 
 const LAWYER_STEPS = [
   ["Apply and verify", "Sign up in the app and submit your bar enrollment and ID. We verify every lawyer before they are listed."],
-  ["Set your fee and commission", `Set a fixed case fee and choose your commission: ${MIN_COMMISSION}% minimum, more for higher placement.`],
+  ["Set your fee and service charge", `Set a fixed case fee and choose your aggregator service charge: ${MIN_COMMISSION}% minimum, more for higher placement.`],
   ["Receive paid cases", "Clients reach you only through LexBridge and pay upfront, so every request is a serious one."],
-  ["Get paid", "When you accept a case, the fee minus commission is released to your bank account."],
+  ["Get paid", "When you accept a case, the fee minus aggregator service charge is released to your bank account."],
 ];
 
 export default function HowItWorks() {
@@ -29,7 +29,7 @@ export default function HowItWorks() {
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-white/70">
             Clients don&apos;t chase phone numbers and lawyers don&apos;t chase payments. LexBridge sits in the middle:
-            clients pay a single case fee, lawyers receive it minus a transparent commission.
+            clients pay a single case fee, lawyers receive it minus a transparent aggregator service charge.
           </p>
         </div>
       </section>
@@ -47,7 +47,7 @@ export default function HowItWorks() {
           <div className="mt-12 grid items-center gap-4 text-center md:grid-cols-5">
             <FlowBox title="Client" text="Pays one fixed case fee" />
             <Arrow />
-            <FlowBox title="LexBridge" text={`Holds payment, keeps ${MIN_COMMISSION}%+ commission`} />
+            <FlowBox title="LexBridge" text={`Holds payment, keeps ${MIN_COMMISSION}%+ aggregator service charge`} />
             <Arrow />
             <FlowBox title="Lawyer" text="Receives the rest on case acceptance" />
           </div>
@@ -56,9 +56,9 @@ export default function HowItWorks() {
 
       <section className="container-x py-20">
         <p className="eyebrow">Ranking</p>
-        <h2 className="mt-3 font-display text-4xl">More commission shared, more cases received</h2>
+        <h2 className="mt-3 font-display text-4xl">Higher aggregator service charge, more cases received</h2>
         <p className="mt-4 max-w-2xl text-white/70">
-          Lawyers choose their own commission rate above the {MIN_COMMISSION}% minimum. A higher rate moves them up in
+          Lawyers choose their own aggregator service charge rate above the {MIN_COMMISSION}% minimum. A higher rate moves them up in
           search results and recommendations. Ratings and experience still count, so quality is never ignored.
         </p>
         <div className="mt-10 grid gap-px grid-lines sm:grid-cols-2 lg:grid-cols-4">

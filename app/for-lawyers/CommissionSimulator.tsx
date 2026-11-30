@@ -14,7 +14,7 @@ import {
 } from "@/lib/commission";
 import { LAWYERS, PRACTICE_AREAS } from "@/lib/lawyers";
 
-/** Lets a lawyer see how their commission choice affects payout and ranking. No account needed. */
+/** Lets a lawyer see how their aggregator service charge choice affects payout and ranking. No account needed. */
 export default function CommissionSimulator() {
   const [area, setArea] = useState<string>("Family Law");
   const [fee, setFee] = useState(20000);
@@ -68,7 +68,7 @@ export default function CommissionSimulator() {
 
         <div className="mt-8 border-t border-white/10 pt-8">
           <div className="flex items-baseline justify-between">
-            <label htmlFor="sim-c" className="label">Commission you share</label>
+            <label htmlFor="sim-c" className="label">Aggregator service charge you share</label>
             <span className="font-display text-4xl font-bold">{c}%</span>
           </div>
           <input id="sim-c" type="range" min={MIN_COMMISSION} max={MAX_COMMISSION} value={c} onChange={(e) => setC(Number(e.target.value))} className="w-full" />
@@ -134,7 +134,7 @@ export default function CommissionSimulator() {
             </li>
           ))}
         </ol>
-        <p className="mt-4 text-xs text-white/40">Move the commission slider to see your position change.</p>
+        <p className="mt-4 text-xs text-white/40">Move the aggregator service charge slider to see your position change.</p>
       </div>
     </div>
   );

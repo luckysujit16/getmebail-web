@@ -13,7 +13,7 @@ export default function Footer() {
           </div>
           <p className="mt-4 max-w-sm text-sm text-white/60">
             One platform between clients and lawyers. Pay one fixed fee per case. Lawyers get paid through us, with a
-            transparent commission starting at 5%.
+            transparent aggregator service charge starting at 5%.
           </p>
           <span className="chip mt-6"><span className="pulse-dot" /> All systems operational</span>
         </div>
@@ -30,7 +30,7 @@ export default function Footer() {
           <ul className="mt-4 space-y-2 text-sm text-white/70">
             <li><Link href="/for-lawyers/" className="hover:text-white">Join as a lawyer</Link></li>
             <li><Link href="/get-the-app/" className="hover:text-white">Lawyer app</Link></li>
-            <li><Link href="/pricing/" className="hover:text-white">Commission &amp; payouts</Link></li>
+            <li><Link href="/pricing/" className="hover:text-white">Aggregator service charge &amp; payouts</Link></li>
           </ul>
         </div>
       </div>

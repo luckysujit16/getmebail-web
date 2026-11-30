@@ -3,8 +3,8 @@
 A black-and-white static website where clients reach lawyers **only through the platform**.
 
 - Clients pay **one fixed fee per case**.
-- The platform pays the lawyer the fee **minus a commission (minimum 5%)**.
-- Lawyers who **share a higher commission rank higher** and receive more case requests.
+- The platform pays the lawyer the fee **minus an aggregator service charge (minimum 5%)**.
+- Lawyers who **share a higher aggregator service charge rank higher** and receive more case requests.
 
 Built with Next.js 15 (App Router), React 19, TypeScript and Tailwind CSS. It uses `output: "export"`, so it builds to plain HTML/CSS/JS with no server. All data is mock data; there are no accounts or payments on the website.
 
@@ -41,10 +41,10 @@ The website has **no login or sign-up**. Accounts, case requests, payments, payo
 | --- | --- |
 | `/` | Home: hero, fee split, top-ranked lawyers, practice areas, app download section |
 | `/how-it-works/` | Client and lawyer steps, money flow, ranking tiers |
-| `/lawyers/` | Directory with search, filters, sorting ("Recommended" = commission boost ranking) |
+| `/lawyers/` | Directory with search, filters, sorting ("Recommended" = aggregator service charge boost ranking) |
 | `/lawyers/[id]/` | Lawyer profile with one-time case fee and "Request in the app" |
-| `/pricing/` | Commission explainer, fee calculator, tier table, FAQ |
-| `/for-lawyers/` | Lawyer pitch and a commission simulator showing payout and live rank |
+| `/pricing/` | Aggregator service charge explainer, fee calculator, tier table, FAQ |
+| `/for-lawyers/` | Lawyer pitch and an aggregator service charge simulator showing payout and live rank |
 | `/get-the-app/` | App Store and Google Play download page (shows the chosen lawyer when opened from a profile) |
 
 ## App store links
@@ -57,7 +57,7 @@ Futuristic black-and-white theme: dark background, animated perspective grid, gl
 
 ## Where to change things
 
-- `lib/commission.ts` — minimum/maximum commission, tiers, ranking formula, visibility multiplier, currency format
+- `lib/commission.ts` — minimum/maximum aggregator service charge, tiers, ranking formula, visibility multiplier, currency format
 - `lib/lawyers.ts` — mock lawyer data and practice areas
 - `app/globals.css` and `tailwind.config.ts` — theme (black & white, glass, glow, grid animations)
 - `components/HeroVisual.tsx`, `components/Logo.tsx`, `components/BootScreen.tsx` — hero graphic, logo and intro screen
@@ -65,10 +65,10 @@ Futuristic black-and-white theme: dark background, animated perspective grid, gl
 ## Ranking formula
 
 ```
-score = (commission − 5) × 4 + rating × 6 + min(experience, 25) × 0.2
+score = (service_charge − 5) × 4 + rating × 6 + min(experience, 25) × 0.2
 ```
 
-Commission is the biggest factor, but rating and experience still count.
+Aggregator service charge is the biggest factor, but rating and experience still count.
 
 ## Going live later
 

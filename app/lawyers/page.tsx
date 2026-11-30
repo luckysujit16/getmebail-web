@@ -13,7 +13,7 @@ export default function LawyersPage() {
           <h1 className="mt-4 font-display text-5xl sm:text-6xl">Find a lawyer</h1>
           <p className="mt-4 max-w-2xl text-white/70">
             Every lawyer is verified and lists a fixed, one-time case fee. Results are ranked by our recommendation
-            score, which favours lawyers with a higher commission boost, then rating and experience.
+            score, which favours lawyers with a higher aggregator service charge boost, then rating and experience.
           </p>
         </div>
       </section>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import FeeCalculator from "@/components/FeeCalculator";
 import { MIN_COMMISSION, TIERS, formatMoney, splitFee, visibilityMultiplier } from "@/lib/commission";
 
-export const metadata: Metadata = { title: "Pricing & commission" };
+export const metadata: Metadata = { title: "Pricing & aggregator service charge" };
 
 export default function Pricing() {
   const fee = 30000;
@@ -24,9 +24,9 @@ export default function Pricing() {
             </div>
             <div className="glass-strong p-8">
               <p className="eyebrow text-white/60">Lawyers</p>
-              <p className="mt-4 font-display text-4xl">From {MIN_COMMISSION}% commission</p>
+              <p className="mt-4 font-display text-4xl">From {MIN_COMMISSION}% aggregator service charge</p>
               <p className="mt-3 text-white/70">
-                No listing fee. We deduct a commission from each paid case: {MIN_COMMISSION}% minimum. Choose a higher
+                No listing fee. We deduct an aggregator service charge from each paid case: {MIN_COMMISSION}% minimum. Choose a higher
                 rate to rank higher and receive more case requests.
               </p>
             </div>
@@ -38,7 +38,7 @@ export default function Pricing() {
         <p className="eyebrow">Calculator</p>
         <h2 className="mt-3 font-display text-4xl">See what you take home</h2>
         <p className="mt-3 max-w-2xl text-white/70">
-          Move the sliders to see how the case fee is split and how your commission choice changes your visibility.
+          Move the sliders to see how the case fee is split and how your aggregator service charge choice changes your visibility.
         </p>
         <div className="mt-10">
           <FeeCalculator />
@@ -47,12 +47,12 @@ export default function Pricing() {
 
       <section className="container-x">
         <p className="eyebrow">Tiers</p>
-        <h2 className="mt-3 font-display text-4xl">Commission tiers on a {formatMoney(fee)} case</h2>
+        <h2 className="mt-3 font-display text-4xl">Aggregator service charge tiers on a {formatMoney(fee)} case</h2>
         <div className="mt-10 overflow-x-auto border border-white/15">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-white/15 bg-white/[0.06] text-white">
               <tr>
-                {["Tier", "Commission", "Platform keeps", "Lawyer receives", "Visibility", "Perks"].map((h) => (
+                {["Tier", "Aggregator service charge", "Platform keeps", "Lawyer receives", "Visibility", "Perks"].map((h) => (
                   <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-widest">{h}</th>
                 ))}
               </tr>
@@ -80,10 +80,10 @@ export default function Pricing() {
         <h2 className="font-display text-4xl">Questions</h2>
         <div className="mt-8 divide-y divide-white/10 border-y border-white/15">
           {[
-            ["Is the client charged anything extra?", "No. The client pays exactly the case fee shown on the lawyer's profile. Commission comes out of the lawyer's side."],
-            ["When does the lawyer get paid?", "The payment is held by LexBridge and released to the lawyer, minus commission, once the lawyer accepts the case."],
-            ["Can a lawyer change their commission?", "Yes, any time from the LexBridge app. The new rate applies to new cases and ranking updates right away."],
-            ["Does a higher commission guarantee the top spot?", "It is the biggest ranking factor, but rating and experience also count. A poorly rated lawyer cannot buy their way to the top."],
+            ["Is the client charged anything extra?", "No. The client pays exactly the case fee shown on the lawyer's profile. Aggregator service charge comes out of the lawyer's side."],
+            ["When does the lawyer get paid?", "The payment is held by LexBridge and released to the lawyer, minus aggregator service charge, once the lawyer accepts the case."],
+            ["Can a lawyer change their aggregator service charge?", "Yes, any time from the LexBridge app. The new rate applies to new cases and ranking updates right away."],
+            ["Does a higher aggregator service charge guarantee the top spot?", "It is the biggest ranking factor, but rating and experience also count. A poorly rated lawyer cannot buy their way to the top."],
             ["Can clients contact lawyers directly?", "No. All contact and payment go through LexBridge. This protects clients' money and lawyers' payouts."],
           ].map(([q, a]) => (
             <details key={q} className="group py-5">

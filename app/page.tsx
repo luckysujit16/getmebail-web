@@ -54,7 +54,7 @@ export default function Home() {
               [`${LAWYERS.length * 40}+`, "Verified lawyers"],
               ["12k+", "Cases matched"],
               ["4.8★", "Average rating"],
-              [`${MIN_COMMISSION}%`, "Minimum commission"],
+              [`${MIN_COMMISSION}%`, "Min. aggregator service charge"],
             ].map(([v, k]) => (
               <div key={k} className="bg-black/80 p-6 backdrop-blur">
                 <dd className="font-display text-3xl font-bold sm:text-4xl">{v}</dd>
@@ -112,7 +112,7 @@ export default function Home() {
               <SectionLabel n="03" label="Fee engine" />
               <h2 className="mt-4 font-display text-4xl font-bold">Where every rupee goes</h2>
               <p className="mt-4 text-white/60">
-                Commission starts at {MIN_COMMISSION}%. Lawyers can choose to share more and get placed higher, so
+                Aggregator service charge starts at {MIN_COMMISSION}%. Lawyers can choose to share more and get placed higher, so
                 clients see the most committed lawyers first.
               </p>
               <Link href="/pricing/" className="btn-outline mt-8">Open the calculator →</Link>
@@ -185,7 +185,7 @@ export default function Home() {
           <p className="eyebrow">For lawyers</p>
           <h3 className="mt-3 font-display text-3xl font-bold">Get clients. Get paid. Choose your reach.</h3>
           <ul className="mt-6 space-y-3 text-sm text-white/70">
-            {["Clients come to you already paid", `Commission from just ${MIN_COMMISSION}% per case`, "Share more commission to rank higher", "Payouts straight to your bank account"].map((t) => (
+            {["Clients come to you already paid", `Aggregator service charge from just ${MIN_COMMISSION}% per case`, "Choose a higher aggregator service charge to rank higher", "Payouts straight to your bank account"].map((t) => (
               <li key={t} className="flex gap-3"><span className="text-white">◆</span>{t}</li>
             ))}
           </ul>
@@ -194,7 +194,7 @@ export default function Home() {
       </section>
 
       <section className="container-x reveal pt-24">
-        <AppCTA title="Get LexBridge on your phone" text="Clients request lawyers and pay case fees in the app. Lawyers sign up, set their commission and accept paid cases there too." />
+        <AppCTA title="Get LexBridge on your phone" text="Clients request lawyers and pay case fees in the app. Lawyers sign up, set their aggregator service charge and accept paid cases there too." />
       </section>
     </>
   );

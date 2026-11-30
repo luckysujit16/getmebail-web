@@ -13,7 +13,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", displ
 export const metadata: Metadata = {
   title: { default: "LexBridge — Lawyers for clients, one fixed fee", template: "%s · LexBridge" },
   description:
-    "Find verified lawyers and pay one fixed fee per case. Lawyers are paid through the platform with a transparent commission starting at 5%.",
+    "Find verified lawyers and pay one fixed fee per case. Lawyers are paid through the platform with a transparent aggregator service charge starting at 5%.",
 };
 
 export const viewport: Viewport = { themeColor: "#000000" };

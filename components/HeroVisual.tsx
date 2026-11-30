@@ -3,7 +3,7 @@ import Logo from "./Logo";
 const CHIPS = [
   { label: "Verified lawyers", pos: "left-0 top-[14%]", delay: "0s" },
   { label: "One-time fee", pos: "right-0 top-[26%]", delay: "1.2s" },
-  { label: "5% min commission", pos: "left-[2%] bottom-[22%]", delay: "0.6s" },
+  { label: "5% min service charge", pos: "left-[2%] bottom-[22%]", delay: "0.6s" },
   { label: "Escrow protected", pos: "right-[4%] bottom-[10%]", delay: "1.8s" },
 ];
 

@@ -15,14 +15,14 @@ export default function ForLawyers() {
             <p className="eyebrow text-white/60">For lawyers</p>
             <h1 className="mt-4 font-display text-5xl leading-tight sm:text-6xl">Paid cases, delivered to you.</h1>
             <p className="mt-6 text-lg text-white/70">
-              Clients find you on LexBridge and pay your case fee upfront. You keep everything except a commission
-              starting at {MIN_COMMISSION}%. Want more cases? Share a bigger commission and move up the rankings.
+              Clients find you on LexBridge and pay your case fee upfront. You keep everything except an aggregator service charge
+              starting at {MIN_COMMISSION}%. Want more cases? Choose a higher aggregator service charge and move up the rankings.
             </p>
           </div>
           <ul className="grid gap-px self-end border border-black bg-black/30 sm:grid-cols-2">
             {[
               ["₹0", "Listing fee"],
-              [`${MIN_COMMISSION}%`, "Minimum commission"],
+              [`${MIN_COMMISSION}%`, "Min. aggregator service charge"],
               ["100%", "Clients pay upfront"],
               ["48h", "Verification time"],
             ].map(([v, k]) => (
@@ -35,10 +35,10 @@ export default function ForLawyers() {
         </div>
       </section>
       <section className="container-x reveal py-20">
-        <p className="eyebrow">Commission simulator</p>
+        <p className="eyebrow">Aggregator service charge simulator</p>
         <h2 className="mt-3 font-display text-4xl font-bold">See where you would rank</h2>
         <p className="mt-3 max-w-2xl text-white/60">
-          Try different commission rates and see your payout, visibility and position among lawyers in your practice
+          Try different aggregator service charge rates and see your payout, visibility and position among lawyers in your practice
           area. You set your real rate after signing up in the app.
         </p>
         <div className="mt-10">
@@ -48,7 +48,7 @@ export default function ForLawyers() {
       <section className="container-x reveal">
         <AppCTA
           title="Join LexBridge from the app"
-          text="Sign up, get verified, set your fee and commission, and accept paid cases, all in the LexBridge app for Android and iPhone."
+          text="Sign up, get verified, set your fee and aggregator service charge, and accept paid cases, all in the LexBridge app for Android and iPhone."
         />
       </section>
     </>

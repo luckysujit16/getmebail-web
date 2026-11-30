@@ -41,7 +41,7 @@ export default function FeeCalculator() {
 
         <div>
           <div className="flex items-baseline justify-between">
-            <label className="label" htmlFor="commission">Platform commission</label>
+            <label className="label" htmlFor="commission">Aggregator service charge</label>
             <span className="font-display text-3xl font-bold">{commission}%</span>
           </div>
           <input id="commission" type="range" min={MIN_COMMISSION} max={MAX_COMMISSION} step={1} value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full" />
@@ -61,7 +61,7 @@ export default function FeeCalculator() {
       <div className="relative flex flex-col justify-between border-t border-white/10 bg-gradient-to-br from-white/[0.10] to-transparent p-6 sm:p-8 md:border-l md:border-t-0">
         <div className="space-y-4">
           <Row label="Client pays (one time)" value={formatMoney(s.fee)} />
-          <Row label={`Platform commission (${s.commission}%)`} value={`− ${formatMoney(s.platform)}`} muted />
+          <Row label={`Aggregator service charge (${s.commission}%)`} value={`− ${formatMoney(s.platform)}`} muted />
           <div className="border-t border-white/15 pt-4">
             <Row label="Lawyer receives" value={formatMoney(s.lawyer)} big />
           </div>
