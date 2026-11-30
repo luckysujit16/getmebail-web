@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import CommissionSimulator from "./CommissionSimulator";
+import AppCTA from "@/components/AppCTA";
+import { MIN_COMMISSION } from "@/lib/commission";
+
+export const metadata: Metadata = { title: "Join as a lawyer" };
+
+export default function ForLawyers() {
+  return (
+    <>
+      <section className="page-hero border-b border-white/10">
+        <div className="grid-floor opacity-60" aria-hidden />
+        <div className="container-x grid gap-10 py-20 md:grid-cols-2">
+          <div>
+            <p className="eyebrow text-white/60">For lawyers</p>
+            <h1 className="mt-4 font-display text-5xl leading-tight sm:text-6xl">Paid cases, delivered to you.</h1>
+            <p className="mt-6 text-lg text-white/70">
+              Clients find you on LexBridge and pay your case fee upfront. You keep everything except a commission
+              starting at {MIN_COMMISSION}%. Want more cases? Share a bigger commission and move up the rankings.
+            </p>
+          </div>
+          <ul className="grid gap-px self-end border border-black bg-black/30 sm:grid-cols-2">
+            {[
+              ["₹0", "Listing fee"],
+              [`${MIN_COMMISSION}%`, "Minimum commission"],
+              ["100%", "Clients pay upfront"],
+              ["48h", "Verification time"],
+            ].map(([v, k]) => (
+              <li key={k} className="bg-black/80 p-6">
+                <p className="font-display text-4xl">{v}</p>
+                <p className="mt-1 text-xs uppercase tracking-widest text-white/60">{k}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="container-x reveal py-20">
+        <p className="eyebrow">Commission simulator</p>
+        <h2 className="mt-3 font-display text-4xl font-bold">See where you would rank</h2>
+        <p className="mt-3 max-w-2xl text-white/60">
+          Try different commission rates and see your payout, visibility and position among lawyers in your practice
+          area. You set your real rate after signing up in the app.
+        </p>
+        <div className="mt-10">
+          <CommissionSimulator />
+        </div>
+      </section>
+      <section className="container-x reveal">
+        <AppCTA
+          title="Join LexBridge from the app"
+          text="Sign up, get verified, set your fee and commission, and accept paid cases, all in the LexBridge app for Android and iPhone."
+        />
+      </section>
+    </>
+  );
+}
