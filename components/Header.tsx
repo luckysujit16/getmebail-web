@@ -34,7 +34,7 @@ export default function Header() {
         <Link href="/" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
           <Logo size={30} />
           <span className="font-display text-lg font-bold tracking-tight">
-            LEX<span className="text-white/50">BRIDGE</span>
+            GETME<span className="text-white/50">BAIL</span>
           </span>
         </Link>
 

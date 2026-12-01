@@ -35,7 +35,7 @@ export default function GetTheApp() {
               <span className="text-gradient">in your pocket.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/60">
-              Accounts, case requests, payments and payouts all live in the LexBridge app. Clients and lawyers sign in
+              Accounts, case requests, payments and payouts all live in the GetMeBail app. Clients and lawyers sign in
               there, so the website stays simple and nobody needs a password here.
             </p>
             <Suspense fallback={null}>

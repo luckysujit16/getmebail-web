@@ -18,7 +18,7 @@ export default function Pricing() {
               <p className="eyebrow">Clients</p>
               <p className="mt-4 font-display text-4xl">One fixed fee</p>
               <p className="mt-3 text-white/70">
-                You pay the lawyer&apos;s listed case fee once, upfront, through LexBridge. No sign-up charge, no hourly
+                You pay the lawyer&apos;s listed case fee once, upfront, through GetMeBail. No sign-up charge, no hourly
                 billing, no hidden platform fee on top.
               </p>
             </div>
@@ -81,10 +81,10 @@ export default function Pricing() {
         <div className="mt-8 divide-y divide-white/10 border-y border-white/15">
           {[
             ["Is the client charged anything extra?", "No. The client pays exactly the case fee shown on the lawyer's profile. Aggregator service charge comes out of the lawyer's side."],
-            ["When does the lawyer get paid?", "The payment is held by LexBridge and released to the lawyer, minus aggregator service charge, once the lawyer accepts the case."],
-            ["Can a lawyer change their aggregator service charge?", "Yes, any time from the LexBridge app. The new rate applies to new cases and ranking updates right away."],
+            ["When does the lawyer get paid?", "The payment is held by GetMeBail and released to the lawyer, minus aggregator service charge, once the lawyer accepts the case."],
+            ["Can a lawyer change their aggregator service charge?", "Yes, any time from the GetMeBail app. The new rate applies to new cases and ranking updates right away."],
             ["Does a higher aggregator service charge guarantee the top spot?", "It is the biggest ranking factor, but rating and experience also count. A poorly rated lawyer cannot buy their way to the top."],
-            ["Can clients contact lawyers directly?", "No. All contact and payment go through LexBridge. This protects clients' money and lawyers' payouts."],
+            ["Can clients contact lawyers directly?", "No. All contact and payment go through GetMeBail. This protects clients' money and lawyers' payouts."],
           ].map(([q, a]) => (
             <details key={q} className="group py-5">
               <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">

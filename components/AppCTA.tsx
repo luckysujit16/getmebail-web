@@ -2,8 +2,8 @@ import StoreButtons from "./StoreButtons";
 
 /** Call to action used wherever an account is needed: everything account-based lives in the mobile app. */
 export default function AppCTA({
-  title = "Continue in the LexBridge app",
-  text = "Requesting a lawyer, paying your case fee and tracking your case all happen in the LexBridge app for Android and iPhone.",
+  title = "Continue in the GetMeBail app",
+  text = "Requesting a lawyer, paying your case fee and tracking your case all happen in the GetMeBail app for Android and iPhone.",
 }: {
   title?: string;
   text?: string;

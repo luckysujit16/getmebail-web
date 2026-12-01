@@ -11,7 +11,7 @@ export default function PhoneMockup() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Logo size={22} />
-              <span className="font-display text-sm font-bold">LEX<span className="text-white/50">BRIDGE</span></span>
+              <span className="font-display text-sm font-bold">GETME<span className="text-white/50">BAIL</span></span>
             </div>
             <span className="h-6 w-6 rounded-full border border-white/20 bg-white/10" />
           </div>

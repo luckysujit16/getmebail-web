@@ -29,7 +29,7 @@ export default function Home() {
               <br />& one platform.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/60">
-              LexBridge connects you with verified lawyers. Pay a single upfront fee per case. No hourly surprises,
+              GetMeBail connects you with verified lawyers. Pay a single upfront fee per case. No hourly surprises,
               no back-channel deals. Lawyers get paid through us.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
@@ -73,7 +73,7 @@ export default function Home() {
             Legal help should be <span className="text-gradient">clear</span>, not a guessing game.
           </h2>
           <div className="card border-l-2 border-l-white p-6 text-white/70">
-            No hidden hourly meter. No direct side deals. Every client and lawyer meets through LexBridge, every fee is
+            No hidden hourly meter. No direct side deals. Every client and lawyer meets through GetMeBail, every fee is
             shown upfront, and every payout follows the same rules.
           </div>
         </div>
@@ -92,7 +92,7 @@ export default function Home() {
           {[
             ["01", "Describe your case", "Tell us what happened and which area of law it falls under. It takes two minutes."],
             ["02", "Choose a lawyer", "Compare verified lawyers by rating, experience and fixed case fee. Pick the one you trust."],
-            ["03", "Pay once, get started", "Pay the case fee to LexBridge. Your lawyer accepts and gets paid through us."],
+            ["03", "Pay once, get started", "Pay the case fee to GetMeBail. Your lawyer accepts and gets paid through us."],
           ].map(([n, t, d]) => (
             <li key={n} className="card card-glow p-8">
               <span className="section-num">{n}</span>
@@ -194,7 +194,7 @@ export default function Home() {
       </section>
 
       <section className="container-x reveal pt-24">
-        <AppCTA title="Get LexBridge on your phone" text="Clients request lawyers and pay case fees in the app. Lawyers sign up, set their aggregator service charge and accept paid cases there too." />
+        <AppCTA title="Get GetMeBail on your phone" text="Clients request lawyers and pay case fees in the app. Lawyers sign up, set their aggregator service charge and accept paid cases there too." />
       </section>
     </>
   );

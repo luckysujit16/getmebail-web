@@ -15,7 +15,7 @@ export default function ForLawyers() {
             <p className="eyebrow text-white/60">For lawyers</p>
             <h1 className="mt-4 font-display text-5xl leading-tight sm:text-6xl">Paid cases, delivered to you.</h1>
             <p className="mt-6 text-lg text-white/70">
-              Clients find you on LexBridge and pay your case fee upfront. You keep everything except an aggregator service charge
+              Clients find you on GetMeBail and pay your case fee upfront. You keep everything except an aggregator service charge
               starting at {MIN_COMMISSION}%. Want more cases? Choose a higher aggregator service charge and move up the rankings.
             </p>
           </div>
@@ -47,8 +47,8 @@ export default function ForLawyers() {
       </section>
       <section className="container-x reveal">
         <AppCTA
-          title="Join LexBridge from the app"
-          text="Sign up, get verified, set your fee and aggregator service charge, and accept paid cases, all in the LexBridge app for Android and iPhone."
+          title="Join GetMeBail from the app"
+          text="Sign up, get verified, set your fee and aggregator service charge, and accept paid cases, all in the GetMeBail app for Android and iPhone."
         />
       </section>
     </>

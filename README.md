@@ -1,4 +1,4 @@
-# LexBridge — Lawyer & Client Platform (static Next.js site)
+# GetMeBail — Lawyer & Client Platform (static Next.js site)
 
 A black-and-white static website where clients reach lawyers **only through the platform**.
 

@@ -1,4 +1,4 @@
-/** LexBridge mark: a scale-of-justice glyph inside a glowing hexagon. */
+/** GetMeBail mark: a scale-of-justice glyph inside a glowing hexagon. */
 export default function Logo({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden className="drop-shadow-[0_0_10px_rgba(255,255,255,0.45)]">

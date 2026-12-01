@@ -5,16 +5,16 @@ import { MIN_COMMISSION, TIERS } from "@/lib/commission";
 export const metadata: Metadata = { title: "How it works" };
 
 const CLIENT_STEPS = [
-  ["Describe your case", "In the LexBridge app, choose the area of law and write a short summary. Your details are only shared with the lawyer you pick."],
+  ["Describe your case", "In the GetMeBail app, choose the area of law and write a short summary. Your details are only shared with the lawyer you pick."],
   ["Pick a lawyer", "Every lawyer lists a fixed one-time case fee, rating, experience and languages. Compare and choose."],
-  ["Pay one time", "Pay the case fee to LexBridge. The money is held safely by the platform until the lawyer accepts."],
-  ["Work together", "Your lawyer contacts you through the platform. Track status in the LexBridge app until the case is closed."],
+  ["Pay one time", "Pay the case fee to GetMeBail. The money is held safely by the platform until the lawyer accepts."],
+  ["Work together", "Your lawyer contacts you through the platform. Track status in the GetMeBail app until the case is closed."],
 ];
 
 const LAWYER_STEPS = [
   ["Apply and verify", "Sign up in the app and submit your bar enrollment and ID. We verify every lawyer before they are listed."],
   ["Set your fee and service charge", `Set a fixed case fee and choose your aggregator service charge: ${MIN_COMMISSION}% minimum, more for higher placement.`],
-  ["Receive paid cases", "Clients reach you only through LexBridge and pay upfront, so every request is a serious one."],
+  ["Receive paid cases", "Clients reach you only through GetMeBail and pay upfront, so every request is a serious one."],
   ["Get paid", "When you accept a case, the fee minus aggregator service charge is released to your bank account."],
 ];
 
@@ -28,7 +28,7 @@ export default function HowItWorks() {
             Every client and every lawyer meet through one platform.
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-white/70">
-            Clients don&apos;t chase phone numbers and lawyers don&apos;t chase payments. LexBridge sits in the middle:
+            Clients don&apos;t chase phone numbers and lawyers don&apos;t chase payments. GetMeBail sits in the middle:
             clients pay a single case fee, lawyers receive it minus a transparent aggregator service charge.
           </p>
         </div>
@@ -47,7 +47,7 @@ export default function HowItWorks() {
           <div className="mt-12 grid items-center gap-4 text-center md:grid-cols-5">
             <FlowBox title="Client" text="Pays one fixed case fee" />
             <Arrow />
-            <FlowBox title="LexBridge" text={`Holds payment, keeps ${MIN_COMMISSION}%+ aggregator service charge`} />
+            <FlowBox title="GetMeBail" text={`Holds payment, keeps ${MIN_COMMISSION}%+ aggregator service charge`} />
             <Arrow />
             <FlowBox title="Lawyer" text="Receives the rest on case acceptance" />
           </div>

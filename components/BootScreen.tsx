@@ -9,8 +9,8 @@ export default function BootScreen() {
   const [fade, setFade] = useState(false);
 
   useEffect(() => {
-    if (sessionStorage.getItem("lexbridge.booted")) return;
-    sessionStorage.setItem("lexbridge.booted", "1");
+    if (sessionStorage.getItem("getmebail.booted")) return;
+    sessionStorage.setItem("getmebail.booted", "1");
     setShow(true);
     const t1 = setTimeout(() => setFade(true), 1300);
     const t2 = setTimeout(() => setShow(false), 1800);
@@ -30,7 +30,7 @@ export default function BootScreen() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.12),transparent_60%)]" />
       <div className="relative flex flex-col items-center">
         <Logo size={64} />
-        <p className="mt-6 font-mono text-xs font-semibold uppercase tracking-[0.4em]">Initializing LexBridge</p>
+        <p className="mt-6 font-mono text-xs font-semibold uppercase tracking-[0.4em]">Initializing GetMeBail</p>
         <div className="mt-4 h-px w-48 overflow-hidden bg-white/15">
           <div className="boot-bar h-full bg-white shadow-[0_0_12px_#fff]" />
         </div>

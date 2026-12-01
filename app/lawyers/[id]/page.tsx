@@ -104,7 +104,7 @@ export default async function LawyerProfile({ params }: Props) {
           <div className="card p-6 shadow-[0_0_50px_-10px_rgba(255,255,255,0.35)]">
             <p className="eyebrow">One-time case fee</p>
             <p className="mt-2 font-display text-5xl">{formatMoney(l.fee)}</p>
-            <p className="mt-2 text-sm text-white/60">Paid once through LexBridge. No hourly billing.</p>
+            <p className="mt-2 text-sm text-white/60">Paid once through GetMeBail. No hourly billing.</p>
             <ul className="mt-6 space-y-2 border-t border-white/15 pt-5 text-sm">
               <li>✓ Initial consultation included</li>
               <li>✓ Document review and drafting</li>
@@ -115,7 +115,7 @@ export default async function LawyerProfile({ params }: Props) {
               Request in the app
             </Link>
             <p className="mt-3 text-center text-xs text-white/50">
-              Requests and payments are made in the LexBridge app.
+              Requests and payments are made in the GetMeBail app.
             </p>
           </div>
         </aside>

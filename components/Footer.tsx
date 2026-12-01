@@ -9,7 +9,7 @@ export default function Footer() {
         <div className="md:col-span-2">
           <div className="flex items-center gap-2.5">
             <Logo size={30} />
-            <span className="font-display text-lg font-bold">LEX<span className="text-white/50">BRIDGE</span></span>
+            <span className="font-display text-lg font-bold">GETME<span className="text-white/50">BAIL</span></span>
           </div>
           <p className="mt-4 max-w-sm text-sm text-white/60">
             One platform between clients and lawyers. Pay one fixed fee per case. Lawyers get paid through us, with a
@@ -36,12 +36,12 @@ export default function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col justify-between gap-2 py-6 font-mono text-[11px] text-white/40 sm:flex-row">
-          <p>© {new Date().getFullYear()} LexBridge · Demo website with sample data</p>
+          <p>© {new Date().getFullYear()} GetMeBail · Demo website with sample data</p>
           <p>A marketplace, not a law firm. No legal advice is given by the platform.</p>
         </div>
       </div>
       <p aria-hidden className="pointer-events-none select-none text-center font-display text-[18vw] font-bold leading-none tracking-tighter text-white/[0.03]">
-        LEXBRIDGE
+        GETMEBAIL
       </p>
     </footer>
   );
