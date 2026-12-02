@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { LAWYER_STATUSES, type LawyerRow } from "@/lib/adminData";
+import { MAX_COMMISSION, MIN_COMMISSION } from "@/lib/commission";
+import { PRACTICE_AREAS } from "@/lib/lawyers";
+import { saveLawyer } from "../../actions";
+import FormTabs from "../FormTabs";
+
+const EMPTY: LawyerRow = {
+  id: "", name: "", phone: "", email: "", title: "", city: "", practiceAreas: [], experience: 0, rating: 0, reviews: 0,
+  casesHandled: 0, fee: 10000, serviceCharge: MIN_COMMISSION, languages: ["English", "Hindi"], bio: "", education: "",
+  responseTime: "within 4 hours", status: "pending",
+};
+
+function Field({ label, name, defaultValue, type = "text", required, step, min, max, hint }: {
+  label: string; name: string; defaultValue: string | number; type?: string; required?: boolean;
+  step?: string; min?: number; max?: number; hint?: string;
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={name}>{label}</label>
+      <input id={name} name={name} type={type} defaultValue={defaultValue} required={required} step={step} min={min} max={max} className="input" />
+      {hint && <p className="mt-1 text-xs text-white/40">{hint}</p>}
+    </div>
+  );
+}
+
+export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
+  const l = lawyer ?? EMPTY;
+  return (
+    <form action={saveLawyer} className="space-y-6">
+      <input type="hidden" name="id" value={l.id} />
+
+      <FormTabs tabs={["Profile", "Fee and ranking"]}>
+      <section className="card grid gap-5 p-6 sm:grid-cols-2">
+        <Field label="Full name" name="name" defaultValue={l.name} required />
+        <Field label="Title" name="title" defaultValue={l.title} required hint="e.g. Criminal Lawyer, Senior Advocate" />
+        <Field label="City" name="city" defaultValue={l.city} required />
+        <Field label="Mobile number" name="phone" defaultValue={l.phone} />
+        <Field label="Email" name="email" type="email" defaultValue={l.email} />
+        <Field label="Education" name="education" defaultValue={l.education} />
+        <Field label="Languages" name="languages" defaultValue={l.languages.join(", ")} hint="Comma separated" />
+        <Field label="Responds" name="responseTime" defaultValue={l.responseTime} hint="e.g. within 2 hours" />
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="bio">Bio</label>
+          <textarea id="bio" name="bio" defaultValue={l.bio} rows={4} className="input" />
+        </div>
+        <div className="sm:col-span-2">
+          <p className="label">Practice areas</p>
+          <div className="flex flex-wrap gap-2">
+            {PRACTICE_AREAS.map((a) => (
+              <label key={a} className="flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-sm has-[:checked]:border-white has-[:checked]:bg-white has-[:checked]:text-black">
+                <input type="checkbox" name="practiceAreas" value={a} defaultChecked={l.practiceAreas.includes(a)} className="sr-only" />
+                {a}
+              </label>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card grid gap-5 p-6 sm:grid-cols-2">
+        <Field label="One-time case fee (₹)" name="fee" type="number" min={1} step="1" defaultValue={l.fee} required />
+        <Field
+          label="Aggregator service charge (%)"
+          name="serviceCharge"
+          type="number"
+          min={MIN_COMMISSION}
+          max={MAX_COMMISSION}
+          step="0.5"
+          defaultValue={l.serviceCharge}
+          required
+          hint={`${MIN_COMMISSION}% minimum, up to ${MAX_COMMISSION}%. Higher ranks the lawyer higher.`}
+        />
+        <Field label="Experience (years)" name="experience" type="number" min={0} defaultValue={l.experience} />
+        <Field label="Rating (0 to 5)" name="rating" type="number" min={0} max={5} step="0.1" defaultValue={l.rating} />
+        <Field label="Reviews" name="reviews" type="number" min={0} defaultValue={l.reviews} />
+        <Field label="Cases handled" name="casesHandled" type="number" min={0} defaultValue={l.casesHandled} />
+        <div>
+          <label className="label" htmlFor="status">Status</label>
+          <select id="status" name="status" defaultValue={l.status} className="input">
+            {LAWYER_STATUSES.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-white/40">Only active lawyers are shown to clients.</p>
+        </div>
+      </section>
+      </FormTabs>
+
+      <div className="flex gap-3">
+        <button className="btn-primary">{l.id ? "Save changes" : "Add lawyer"}</button>
+        <Link href="/admin/lawyers/" className="btn-outline">Cancel</Link>
+      </div>
+    </form>
+  );
+}

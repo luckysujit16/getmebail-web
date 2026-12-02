@@ -1,4 +1,4 @@
-# GetMeBail — Lawyer & Client Platform (static Next.js site)
+# GetMeBail — Lawyer & Client Platform (Next.js website + API)
 
 A black-and-white static website where clients reach lawyers **only through the platform**.
 
@@ -6,11 +6,29 @@ A black-and-white static website where clients reach lawyers **only through the 
 - The platform pays the lawyer the fee **minus an aggregator service charge (minimum 5%)**.
 - Lawyers who **share a higher aggregator service charge rank higher** and receive more case requests.
 
-Built with Next.js 15 (App Router), React 19, TypeScript and Tailwind CSS. It uses `output: "export"`, so it builds to plain HTML/CSS/JS with no server. All data is mock data; there are no accounts or payments on the website.
+Built with Next.js 15 (App Router), React 19, TypeScript and Tailwind CSS. Lawyer data comes from a MySQL database (XAMPP). The same Next.js server also hosts the JSON API used by the mobile app (`app/api`).
 
 ## Requirements
 
 - Node.js 18.18 or newer (20+ recommended)
+
+## Database (MySQL / XAMPP)
+
+1. Start MySQL (and Apache, for phpMyAdmin) in the XAMPP Control Panel.
+2. Open http://localhost/phpmyadmin, click **Import**, choose `database/schema.sql`. This creates the `getmebail` database with sample lawyers. Importing again wipes and recreates it.
+3. Connection settings are in `.env.local` (XAMPP default: user `root`, no password).
+
+## API (used by the mobile app)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | /api/health/ | Checks the database connection |
+| GET | /api/lawyers/?q=&area= | Active lawyers, ranked by aggregator service charge tier, then rating and experience |
+| GET | /api/lawyers/:id/ | One lawyer |
+| GET | /api/cases/ | All cases (per-client once login exists) |
+| POST | /api/cases/ | Book a case: `{ lawyerId, title, description }`. Payment is simulated for now. |
+
+The fee split is calculated on the server from the database and saved on the case (`service_charge_amount`, `lawyer_payout`), with a pending row in `payouts`.
 
 ## Run it
 
@@ -21,16 +39,16 @@ npm run dev
 
 Open http://localhost:3000
 
-## Build the static site
+## Build for production
 
 ```bash
 npm run build
 ```
 
-The finished website is written to the `out/` folder. Upload that folder to any static host (Netlify, Vercel, GitHub Pages, S3, cPanel, etc.), or preview it locally:
+Then run it with `npm run start`. The site needs a Node.js host (Vercel, a VPS, or cPanel with Node.js support) that can reach your MySQL database:
 
 ```bash
-npm run start      # serves ./out with `npx serve`
+npm run start
 ```
 
 ## Pages

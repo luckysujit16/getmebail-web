@@ -40,9 +40,6 @@ export default function Footer() {
           <p>A marketplace, not a law firm. No legal advice is given by the platform.</p>
         </div>
       </div>
-      <p aria-hidden className="pointer-events-none select-none text-center font-display text-[18vw] font-bold leading-none tracking-tighter text-white/[0.03]">
-        GETMEBAIL
-      </p>
     </footer>
   );
 }
