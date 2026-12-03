@@ -11,8 +11,9 @@ USE getmebail;
 CREATE TABLE clients (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name          VARCHAR(120) NOT NULL,
-  phone         VARCHAR(20)  NOT NULL UNIQUE,
+  phone         VARCHAR(20)  NULL UNIQUE,
   email         VARCHAR(160) NULL,
+  google_sub    VARCHAR(64)  NULL UNIQUE,
   city          VARCHAR(80)  NULL,
   status        ENUM('active','suspended') NOT NULL DEFAULT 'active',
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -26,6 +27,7 @@ CREATE TABLE lawyers (
   name                VARCHAR(120) NOT NULL,
   phone               VARCHAR(20)  NULL UNIQUE,
   email               VARCHAR(160) NULL,
+  google_sub          VARCHAR(64)  NULL UNIQUE,
   title               VARCHAR(120) NOT NULL,
   city                VARCHAR(80)  NOT NULL,
   practice_areas      JSON         NOT NULL,
@@ -38,6 +40,7 @@ CREATE TABLE lawyers (
   languages           JSON         NOT NULL,
   bio                 TEXT         NULL,
   education           VARCHAR(200) NULL,
+  bar_council_no      VARCHAR(60)  NULL,
   response_time       VARCHAR(40)  NULL,
   status              ENUM('pending','active','suspended') NOT NULL DEFAULT 'active',
   created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -92,6 +95,29 @@ CREATE TABLE payouts (
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (case_id) REFERENCES cases(id),
   FOREIGN KEY (lawyer_id) REFERENCES lawyers(id)
+);
+
+-- One-time sign-in codes sent to clients' mobiles (only a hash is stored).
+CREATE TABLE otp_codes (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  phone       VARCHAR(20) NOT NULL,
+  code_hash   CHAR(64)    NOT NULL,
+  expires_at  DATETIME    NOT NULL,
+  attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  used        TINYINT(1)  NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_otp_phone (phone, created_at)
+);
+
+-- Mobile app sign-in sessions for clients and lawyers (only a hash of the token is stored).
+CREATE TABLE app_sessions (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  role        ENUM('client','lawyer') NOT NULL,
+  user_ref    VARCHAR(64)  NOT NULL,
+  token_hash  CHAR(64)     NOT NULL UNIQUE,
+  expires_at  DATETIME     NOT NULL,
+  created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_sessions_user (role, user_ref)
 );
 
 -- Sample lawyers (same as the website).

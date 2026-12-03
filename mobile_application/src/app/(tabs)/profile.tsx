@@ -2,16 +2,27 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { C, R, S } from "@/constants/theme";
+import { signOut } from "@/lib/api";
 import { MIN_SERVICE_CHARGE, TIERS } from "@/lib/serviceCharge";
+import { useSession } from "@/lib/session";
 
 export default function Profile() {
+  const client = useSession((s) => s.client);
   return (
     <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg }}>
       <View style={styles.card}>
-        <Text style={styles.h2}>Sign in</Text>
-        <Text style={styles.body}>Log in with your mobile number to book lawyers and track your cases.</Text>
-        {/* TODO: hook up OTP login once the backend is ready. */}
-        <Button title="Continue with mobile number" disabled />
+        <Text style={styles.h2}>{client?.name ?? "Your account"}</Text>
+        {[
+          ["Mobile", client?.phone],
+          ["Email", client?.email],
+          ["City", client?.city],
+        ].map(([k, v]) => (
+          <View key={k} style={styles.row}>
+            <Text style={styles.key}>{k}</Text>
+            <Text style={styles.val}>{v || "—"}</Text>
+          </View>
+        ))}
+        <Button title="Sign out" variant="outline" onPress={() => void signOut()} />
       </View>
 
       <View style={styles.card}>
@@ -37,6 +48,9 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderColor: C.cardBorder, borderWidth: 1, borderRadius: R.lg, padding: S.lg, gap: S.md },
   h2: { color: C.text, fontSize: 18, fontWeight: "700" },
   body: { color: C.textDim, fontSize: 14, lineHeight: 20 },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: S.lg },
+  key: { color: C.textFaint, fontSize: 13 },
+  val: { color: C.text, fontSize: 13, flexShrink: 1, textAlign: "right" },
   tier: { borderTopColor: C.cardBorder, borderTopWidth: 1, paddingTop: S.sm },
   tierName: { color: C.text, fontSize: 14, fontWeight: "700" },
   tierBody: { color: C.textDim, fontSize: 13 },

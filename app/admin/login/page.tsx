@@ -21,7 +21,7 @@ export default async function AdminLogin() {
         </div>
         {!adminConfigured() && (
           <p className="rounded-lg border border-white/20 p-3 text-xs text-white/70">
-            Admin isn&apos;t set up. Add ADMIN_USERNAME, ADMIN_PASSWORD and ADMIN_SECRET (16+ characters) to .env.local and restart.
+            Admin isn&apos;t set up. Add ADMIN_USERNAME, ADMIN_PASSWORD and ADMIN_SECRET (16+ characters) to .env and restart.
           </p>
         )}
         <div>

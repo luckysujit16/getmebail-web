@@ -1,4 +1,4 @@
-// MySQL connection (server-side only). Settings come from .env.local; XAMPP default is root with no password.
+// MySQL connection (server-side only). Settings come from .env; XAMPP default is root with no password.
 import mysql from "mysql2/promise";
 
 const globalForDb = globalThis as unknown as { gmbPool?: mysql.Pool };

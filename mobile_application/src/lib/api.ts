@@ -1,11 +1,110 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 
 import type { Lawyer } from "./lawyers";
+import { useSession, type Account, type LawyerAccount, type Role } from "./session";
 
 // API routes live in the Next.js website (app/api). Set EXPO_PUBLIC_API_URL in .env to your PC address, e.g. http://192.168.1.102:3001
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001";
 export const api = axios.create({ baseURL: `${API_URL}/api`, timeout: 10000 });
+
+// Send the session token with every request, and go back to sign-in if the server says it's no longer valid.
+api.interceptors.request.use((config) => {
+  const token = useSession.getState().token;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+api.interceptors.response.use(undefined, (error) => {
+  const status = error?.response?.status;
+  if ((status === 401 || status === 403) && useSession.getState().token) {
+    queryClient.clear();
+    void useSession.getState().signOut();
+  }
+  return Promise.reject(error);
+});
+
+/** The server's error message (e.g. "That code is not correct."), or a fallback. */
+export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again.") {
+  if (axios.isAxiosError(error)) {
+    const msg = (error.response?.data as { error?: string } | undefined)?.error;
+    if (msg) return msg;
+    if (!error.response) return `Can't reach the server at ${API_URL}. Check that it's running and you're on the same Wi-Fi.`;
+  }
+  return fallback;
+}
+
+export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
+
+// ---------- Sign up / sign in ----------
+
+/** Existing account: signed in. New account: fill in the details form, then call register(). */
+export type AuthResult =
+  | { token: string; account: Account }
+  | { needsProfile: true; signupToken: string; role: Role; prefill: { name: string; email: string; phone: string } };
+
+export type NeedsProfile = Extract<AuthResult, { needsProfile: true }>;
+
+async function finish(result: AuthResult): Promise<AuthResult> {
+  if ("token" in result) {
+    queryClient.clear();
+    await useSession.getState().signIn(result.token, result.account);
+  }
+  return result;
+}
+
+export async function requestOtp(phone: string, role: Role) {
+  return (await api.post<{ phone: string; isNewUser: boolean; devOtp?: string }>("/auth/request-otp/", { phone, role })).data;
+}
+
+export async function verifyOtp(input: { phone: string; code: string; role: Role }) {
+  return finish((await api.post<AuthResult>("/auth/verify-otp/", input)).data);
+}
+
+/** Sends the Google ID token to our server, which checks it with Google. */
+export async function googleSignIn(idToken: string, role: Role) {
+  return finish((await api.post<AuthResult>("/auth/google/", { idToken, role })).data);
+}
+
+export type ClientProfile = { name: string; phone?: string; email?: string; city?: string };
+export type LawyerProfile = ClientProfile & {
+  title: string;
+  city: string;
+  barCouncilNo: string;
+  practiceAreas: string[];
+  experience: number;
+  fee: number;
+  serviceCharge: number;
+  languages?: string;
+  bio?: string;
+};
+
+export async function register(signupToken: string, profile: ClientProfile | LawyerProfile) {
+  return finish((await api.post<AuthResult>("/auth/register/", { signupToken, profile })).data);
+}
+
+/** On app start: load the saved token and check it with the server. */
+export async function restoreSession() {
+  const token = await useSession.getState().load();
+  if (!token) return;
+  try {
+    const me = (await api.get<Account>("/auth/me/")).data;
+    if (me.role !== useSession.getState().role) await useSession.getState().signIn(token, me);
+    else useSession.getState().setAccount(me);
+  } catch {
+    // 401/403 already signed out in the interceptor. If the server is just unreachable, stay signed in;
+    // screens show "Can't reach the server" with Retry.
+  }
+}
+
+export async function signOut() {
+  try {
+    await api.post("/auth/logout/");
+  } catch {
+    // Sign out locally even if the server can't be reached.
+  }
+  queryClient.clear();
+  await useSession.getState().signOut();
+}
 
 export type CaseStatus = "submitted" | "paid" | "lawyer_reviewing" | "in_progress" | "closed" | "cancelled";
 
@@ -59,5 +158,31 @@ export function useBookCase() {
     mutationFn: async (input: { lawyerId: string; title: string; description: string }) =>
       (await api.post<Case>("/cases/", input)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cases"] }),
+  });
+}
+
+// ---------- Lawyer accounts ----------
+
+export type LawyerCase = {
+  id: string;
+  clientName: string;
+  title: string;
+  description: string;
+  fee: number;
+  serviceChargeAmount: number;
+  payout: number;
+  status: CaseStatus;
+  createdAt: string;
+};
+
+/** The signed-in lawyer's profile (with approval status) and the cases booked with them. */
+export function useLawyerHome() {
+  return useQuery({
+    queryKey: ["lawyer-home"],
+    queryFn: async () => {
+      const data = (await api.get<{ lawyer: LawyerAccount; cases: LawyerCase[] }>("/lawyer/me/")).data;
+      useSession.getState().setAccount({ role: "lawyer", lawyer: data.lawyer });
+      return data;
+    },
   });
 }

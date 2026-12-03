@@ -3,6 +3,8 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { pool } from "./db";
 import { MAX_COMMISSION, MIN_COMMISSION } from "./commission";
 import { pageSize, type Paged } from "./pagination";
+import { ensureSchema } from "./schema";
+import { normalizePhone } from "./phone";
 
 /** Runs COUNT then a LIMIT/OFFSET query, clamping the page to the last one. */
 async function paged<T>(countSql: string, rowsSql: string, args: unknown[], page: number, map: (r: RowDataPacket) => T): Promise<Paged<T>> {
@@ -177,20 +179,7 @@ export async function setLawyerStatus(id: string, status: LawyerStatus) {
 
 // ---------- Clients ----------
 
-// Databases created before client suspension existed have no clients.status column. Add it once, automatically.
-let clientStatusReady: Promise<void> | null = null;
-function ensureClientStatus() {
-  clientStatusReady ??= (async () => {
-    const [cols] = await pool.query<RowDataPacket[]>("SHOW COLUMNS FROM clients LIKE 'status'");
-    if (!cols.length) {
-      await pool.query("ALTER TABLE clients ADD COLUMN status ENUM('active','suspended') NOT NULL DEFAULT 'active' AFTER city");
-    }
-  })().catch((e) => {
-    clientStatusReady = null; // try again next time
-    throw e;
-  });
-  return clientStatusReady;
-}
+const ensureClientStatus = ensureSchema;
 
 export type ClientRow = { id: number; name: string; phone: string; email: string; city: string; status: ClientStatus; createdAt: string; cases: number };
 
@@ -237,13 +226,13 @@ export type ClientInput = { name: string; phone: string; email: string; city: st
 
 export function validateClient(c: ClientInput): string | null {
   if (!c.name.trim()) return "Name is required.";
-  if (!/^\+?[0-9 ]{10,15}$/.test(c.phone.trim())) return "Enter a valid mobile number (10 to 15 digits).";
+  if (!normalizePhone(c.phone)) return "Enter a valid 10-digit Indian mobile number.";
   if (c.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email.trim())) return "Enter a valid email or leave it empty.";
   if (!(CLIENT_STATUSES as readonly string[]).includes(c.status)) return "Invalid status.";
   return null;
 }
 
-const clientValues = (c: ClientInput) => [c.name.trim(), c.phone.replace(/\s+/g, ""), c.email.trim() || null, c.city.trim() || null, c.status];
+const clientValues = (c: ClientInput) => [c.name.trim(), normalizePhone(c.phone) ?? c.phone.trim(), c.email.trim() || null, c.city.trim() || null, c.status];
 
 export async function createClient(c: ClientInput) {
   await ensureClientStatus();

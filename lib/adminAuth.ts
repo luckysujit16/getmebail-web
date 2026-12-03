@@ -1,4 +1,4 @@
-// Admin sign-in for /admin. One admin account, set in .env.local:
+// Admin sign-in for /admin. One admin account, set in .env:
 //   ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_SECRET (long random string used to sign the session cookie)
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";

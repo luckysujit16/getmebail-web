@@ -4,3 +4,9 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
+
+# temporary copies used for testing
+.sync/
+
+# local settings (database, admin, Google). Copy .env.example to .env
+.env

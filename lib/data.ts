@@ -39,8 +39,9 @@ export async function listLawyers(filter: { q?: string; area?: string } = {}): P
   return rankedLawyers(list);
 }
 
+/** One active lawyer (pending or suspended lawyers are hidden from the website and app). */
 export async function findLawyer(id: string): Promise<Lawyer | undefined> {
-  const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [id]);
+  const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ? AND status = 'active'", [id]);
   return rows[0] ? toLawyer(rows[0]) : undefined;
 }
 
@@ -68,9 +69,9 @@ const toCase = (r: RowDataPacket): CaseRecord => ({
   createdAt: new Date(r.created_at).toISOString(),
 });
 
-/** No login yet, so this lists every case. Filter by client once OTP login exists. */
-export async function listCases(): Promise<CaseRecord[]> {
-  const [rows] = await pool.query<RowDataPacket[]>(`${CASE_SELECT} ORDER BY c.created_at DESC`);
+/** One client's cases, newest first. */
+export async function listCases(clientId: number): Promise<CaseRecord[]> {
+  const [rows] = await pool.query<RowDataPacket[]>(`${CASE_SELECT} WHERE c.client_id = ? ORDER BY c.created_at DESC`, [clientId]);
   return rows.map(toCase);
 }
 
@@ -81,7 +82,7 @@ export class NotFoundError extends Error {}
  * The fee and aggregator service charge come from the database, never from the client,
  * and the split is frozen on the case so later rate changes don't affect it.
  */
-export async function createCase(input: { lawyerId: string; title: string; description?: string }): Promise<CaseRecord> {
+export async function createCase(input: { clientId: number; lawyerId: string; title: string; description?: string }): Promise<CaseRecord> {
   const lawyer = await findLawyer(input.lawyerId);
   if (!lawyer) throw new NotFoundError("Lawyer not found");
 
@@ -92,9 +93,9 @@ export async function createCase(input: { lawyerId: string; title: string; descr
   try {
     await conn.beginTransaction();
     const [r] = await conn.query<ResultSetHeader>(
-      `INSERT INTO cases (case_no, lawyer_id, title, description, fee, service_charge_pct, service_charge_amount, lawyer_payout, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
-      [caseNo, lawyer.id, input.title.trim(), (input.description ?? "").trim(), split.fee, split.commission, split.platform, split.lawyer],
+      `INSERT INTO cases (case_no, client_id, lawyer_id, title, description, fee, service_charge_pct, service_charge_amount, lawyer_payout, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
+      [caseNo, input.clientId, lawyer.id, input.title.trim(), (input.description ?? "").trim(), split.fee, split.commission, split.platform, split.lawyer],
     );
     await conn.query("INSERT INTO payments (case_id, amount, provider, status) VALUES (?, ?, 'simulated', 'paid')", [r.insertId, split.fee]);
     await conn.query("INSERT INTO payouts (case_id, lawyer_id, amount) VALUES (?, ?, ?)", [r.insertId, lawyer.id, split.lawyer]);
@@ -108,4 +109,36 @@ export async function createCase(input: { lawyerId: string; title: string; descr
 
   const [rows] = await pool.query<RowDataPacket[]>(`${CASE_SELECT} WHERE c.case_no = ?`, [caseNo]);
   return toCase(rows[0]);
+}
+
+export type LawyerCaseRecord = {
+  id: string;
+  clientName: string;
+  title: string;
+  description: string;
+  fee: number;
+  serviceChargeAmount: number;
+  payout: number;
+  status: CaseStatus;
+  createdAt: string;
+};
+
+/** Cases booked with one lawyer, newest first, with what they receive after the aggregator service charge. */
+export async function listLawyerCases(lawyerId: string): Promise<LawyerCaseRecord[]> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT c.*, cl.name AS client_name FROM cases c JOIN clients cl ON cl.id = c.client_id
+      WHERE c.lawyer_id = ? ORDER BY c.created_at DESC`,
+    [lawyerId],
+  );
+  return rows.map((r) => ({
+    id: r.case_no,
+    clientName: r.client_name,
+    title: r.title,
+    description: r.description ?? "",
+    fee: Number(r.fee),
+    serviceChargeAmount: Number(r.service_charge_amount),
+    payout: Number(r.lawyer_payout),
+    status: r.status,
+    createdAt: new Date(r.created_at).toISOString(),
+  }));
 }

@@ -16,7 +16,7 @@ Built with Next.js 15 (App Router), React 19, TypeScript and Tailwind CSS. Lawye
 
 1. Start MySQL (and Apache, for phpMyAdmin) in the XAMPP Control Panel.
 2. Open http://localhost/phpmyadmin, click **Import**, choose `database/schema.sql`. This creates the `getmebail` database with sample lawyers. Importing again wipes and recreates it.
-3. Connection settings are in `.env.local` (XAMPP default: user `root`, no password).
+3. Connection settings are in `.env` (XAMPP default: user `root`, no password).
 
 ## API (used by the mobile app)
 
