@@ -10,3 +10,6 @@ next-env.d.ts
 
 # local settings (database, admin, Google). Copy .env.example to .env
 .env
+
+# mobile app local settings
+mobile_application/.env
