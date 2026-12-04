@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { deleteEnquiry, ENQUIRY_STATUSES, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
+import { MAX_CONSULTATION_FEE, setConsultationFee } from "@/lib/settings";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/adminAuth";
 import {
   CASE_STATUSES,
@@ -161,4 +163,51 @@ export async function changeCaseStatus(form: FormData) {
   }
   revalidatePath("/admin/cases/");
   go(returnTo, "success", `${caseNo} is now ${status.replace("_", " ")}.`);
+}
+
+export async function changeEnquiryStatus(form: FormData) {
+  await requireAdmin();
+  const status = str(form, "status");
+  const id = Number(str(form, "id"));
+  const returnTo = str(form, "returnTo") || "/admin/enquiries/";
+  if (!(ENQUIRY_STATUSES as readonly string[]).includes(status) || !id) back(returnTo, "Invalid status.");
+  try {
+    await setEnquiryStatus(id, status as EnquiryStatus);
+  } catch (e) {
+    console.error(e);
+    back(returnTo, "Could not update the request. Check the server log.");
+  }
+  revalidatePath("/admin/enquiries/");
+  go(returnTo, "success", `Request #${id} is now ${status.replace("_", " ")}.`);
+}
+
+export async function saveSettings(form: FormData) {
+  await requireAdmin();
+  const raw = str(form, "consultationFee").trim();
+  const fee = Number(raw);
+  if (raw === "" || !Number.isInteger(fee) || fee < 0 || fee > MAX_CONSULTATION_FEE)
+    back("/admin/settings/", `Consultation fee must be a whole number of rupees between 0 and ${MAX_CONSULTATION_FEE}.`);
+  try {
+    await setConsultationFee(fee);
+  } catch (e) {
+    console.error(e);
+    back("/admin/settings/", "Could not save settings. Check the server log.");
+  }
+  revalidatePath("/admin/settings/");
+  go("/admin/settings/", "success", fee === 0 ? "Consultation is now free." : `Consultation fee set to ₹${fee}.`);
+}
+
+export async function removeEnquiry(form: FormData) {
+  await requireAdmin();
+  const id = Number(str(form, "id"));
+  const returnTo = str(form, "returnTo") || "/admin/enquiries/";
+  if (!id) back(returnTo, "Request not found.");
+  try {
+    await deleteEnquiry(id);
+  } catch (e) {
+    console.error(e);
+    back(returnTo, "Could not delete the request. Check the server log.");
+  }
+  revalidatePath("/admin/enquiries/");
+  go(returnTo, "success", `Request #${id} deleted.`);
 }

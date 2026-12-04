@@ -2,9 +2,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 
-import { Logo } from "@/components/Logo";
+import { LogoLoader } from "@/components/LogoLoader";
 import { C } from "@/constants/theme";
 import { queryClient, restoreSession } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -24,9 +24,8 @@ export default function RootLayout() {
 
   if (status === "loading") {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: "center", justifyContent: "center", gap: 24 }}>
-        <Logo size={44} />
-        <ActivityIndicator color={C.text} />
+      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}>
+        <LogoLoader size={72} />
       </View>
     );
   }

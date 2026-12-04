@@ -10,6 +10,8 @@ const ICONS = {
   lawyers: "M12 3v18M7 21h10M4 7h16M4 7l-2.5 5h5L4 7Zm16 0-2.5 5h5L20 7Z",
   clients: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm13 9v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8",
   cases: "M4 7h16v12H4V7Zm5 0V5h6v2M4 12h16",
+  enquiries: "M4 5h16v11H8l-4 4V5Zm4 4h8M8 12h5",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 2h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z",
   site: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
   collapse: "M15 6l-6 6 6 6",
@@ -27,8 +29,10 @@ function Icon({ d, className = "" }: { d: string; className?: string }) {
 const NAV = [
   { href: "/admin/", label: "Dashboard", icon: ICONS.dashboard },
   { href: "/admin/lawyers/", label: "Lawyers", icon: ICONS.lawyers },
+  { href: "/admin/enquiries/", label: "Case requests", icon: ICONS.enquiries },
   { href: "/admin/clients/", label: "Clients", icon: ICONS.clients },
   { href: "/admin/cases/", label: "Cases", icon: ICONS.cases },
+  { href: "/admin/settings/", label: "Settings", icon: ICONS.settings },
 ];
 
 const KEY = "gmb-admin-sidebar-collapsed";

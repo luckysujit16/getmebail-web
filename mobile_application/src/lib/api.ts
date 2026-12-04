@@ -186,3 +186,78 @@ export function useLawyerHome() {
     },
   });
 }
+
+// ---------- Case requests (client tells us area of law, city and court; the team calls them) ----------
+
+export const COURTS = [
+  "Supreme Court",
+  "High Court",
+  "District / Civil Court",
+  "Sessions Court",
+  "Magistrate Court",
+  "Family Court",
+  "Consumer Commission",
+  "Tribunal",
+  "Not in court yet",
+  "Other",
+] as const;
+
+export const CALL_TIMES = {
+  morning: { label: "Morning", hours: "9 am – 12 pm" },
+  afternoon: { label: "Afternoon", hours: "12 pm – 4 pm" },
+  evening: { label: "Evening", hours: "4 pm – 8 pm" },
+} as const;
+export type CallTime = keyof typeof CALL_TIMES;
+
+export type EnquiryStatus = "new" | "contacted" | "lawyer_assigned" | "closed";
+export type Enquiry = {
+  id: number;
+  practiceArea: string;
+  city: string;
+  court: string;
+  courtName: string;
+  details: string;
+  callTime: CallTime | null;
+  fee: number;
+  paymentStatus: "unpaid" | "paid";
+  status: EnquiryStatus;
+  createdAt: string;
+};
+
+export const ENQUIRY_STATUS_LABEL: Record<EnquiryStatus, string> = {
+  new: "We'll call you soon",
+  contacted: "Our team contacted you",
+  lawyer_assigned: "Lawyer assigned",
+  closed: "Closed",
+};
+
+export function useEnquiries() {
+  return useQuery({ queryKey: ["enquiries"], queryFn: async () => (await api.get<Enquiry[]>("/enquiries/")).data });
+}
+
+export function useCreateEnquiry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { practiceArea: string; otherArea?: string; city: string; court: string; courtName?: string; details?: string; callTime: CallTime }) =>
+      (await api.post<Enquiry>("/enquiries/", input)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["enquiries"] }),
+  });
+}
+
+/** Consultation fee (rupees) set by the admin. 0 = free. */
+export function useConsultationFee() {
+  return useQuery({
+    queryKey: ["consultation-fee"],
+    queryFn: async () => (await api.get<{ fee: number }>("/consultation-fee/")).data.fee,
+    staleTime: 0,
+  });
+}
+
+/** Pays the consultation fee for a request. Simulated until a payment gateway (Razorpay) is added. */
+export function usePayEnquiry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => (await api.post<Enquiry>(`/enquiries/${id}/pay/`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["enquiries"] }),
+  });
+}

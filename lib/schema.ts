@@ -44,6 +44,34 @@ export function ensureSchema() {
       created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_sessions_user (role, user_ref)
     )`);
+    // Case requests from clients (area of law, city, court). The team calls the client to consult them.
+    await pool.query(`CREATE TABLE IF NOT EXISTS enquiries (
+      id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      client_id     INT UNSIGNED NOT NULL,
+      practice_area VARCHAR(80)  NOT NULL,
+      city          VARCHAR(80)  NOT NULL,
+      court         VARCHAR(80)  NOT NULL,
+      court_name    VARCHAR(160) NULL,
+      details       TEXT         NULL,
+      call_time     ENUM('morning','afternoon','evening') NULL,
+      status        ENUM('new','contacted','lawyer_assigned','closed') NOT NULL DEFAULT 'new',
+      created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_enquiries_client (client_id),
+      INDEX idx_enquiries_status (status, created_at)
+    )`);
+    await addColumn("enquiries", "call_time", "ENUM('morning','afternoon','evening') NULL AFTER details");
+    await addColumn("enquiries", "fee", "INT UNSIGNED NOT NULL DEFAULT 0 AFTER call_time");
+    await addColumn("enquiries", "payment_status", "ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid' AFTER fee");
+    await addColumn("enquiries", "paid_at", "DATETIME NULL AFTER payment_status");
+    // Free requests (fee 0, including ones made before the fee existed) need no payment.
+    await pool.query("UPDATE enquiries SET payment_status = 'paid' WHERE fee = 0 AND payment_status = 'unpaid'");
+    // Settings the admin can change in the admin panel (e.g. consultation_fee).
+    await pool.query(`CREATE TABLE IF NOT EXISTS settings (
+      name        VARCHAR(64)  PRIMARY KEY,
+      value       VARCHAR(255) NOT NULL,
+      updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`);
+    await pool.query("INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499')");
   })().catch((e) => {
     ready = null; // try again on the next request
     throw e;

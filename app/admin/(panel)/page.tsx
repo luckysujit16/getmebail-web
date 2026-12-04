@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { getStats } from "@/lib/adminData";
+import { countNewEnquiries } from "@/lib/enquiries";
 import { formatMoney } from "@/lib/commission";
 import { PageTitle } from "./ui";
 
 export default async function Dashboard() {
-  const s = await getStats();
+  const [s, e] = await Promise.all([getStats(), countNewEnquiries()]);
   const cards: [string, string, string, string][] = [
+    ["Case requests", String(e.total), `${e.fresh} paid and waiting for a call`, "/admin/enquiries/?status=new"],
+    ["Consultation fees collected", formatMoney(e.fees), "From paid case requests", "/admin/enquiries/"],
     ["Lawyers", String(s.lawyers.total), `${s.lawyers.active} active · ${s.lawyers.pending} pending · ${s.lawyers.suspended} suspended`, "/admin/lawyers/"],
     ["Clients", String(s.clients), `${s.clients - s.clientsSuspended} active · ${s.clientsSuspended} suspended`, "/admin/clients/"],
     ["Cases", String(s.cases), "All booked cases", "/admin/cases/"],

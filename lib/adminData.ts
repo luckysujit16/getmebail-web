@@ -7,7 +7,7 @@ import { ensureSchema } from "./schema";
 import { normalizePhone } from "./phone";
 
 /** Runs COUNT then a LIMIT/OFFSET query, clamping the page to the last one. */
-async function paged<T>(countSql: string, rowsSql: string, args: unknown[], page: number, map: (r: RowDataPacket) => T): Promise<Paged<T>> {
+export async function paged<T>(countSql: string, rowsSql: string, args: unknown[], page: number, map: (r: RowDataPacket) => T): Promise<Paged<T>> {
   const size = pageSize();
   const [[c]] = await pool.query<RowDataPacket[]>(countSql, args);
   const total = Number(c.n);

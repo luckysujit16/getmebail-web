@@ -134,3 +134,30 @@ INSERT INTO lawyers (id, name, title, city, practice_areas, experience_years, ra
   ('priya-sharma', 'Priya Sharma', 'Consumer Rights Advocate', 'Pune', '["Consumer Rights","Civil Litigation"]', 6, 4.9, 76, 170, 12000, 25, '["English","Hindi","Marathi"]', 'Consumer forum complaints against builders, banks, insurers and e-commerce sellers. Straightforward fixed-fee representation.', 'LL.B., ILS Law College, Pune', 'within 1 hour'),
   ('farhan-ali', 'Farhan Ali', 'Criminal & Cyber Law', 'Lucknow', '["Criminal Defense","Intellectual Property"]', 10, 4.4, 69, 220, 18000, 9, '["English","Hindi","Urdu"]', 'Cyber fraud, online defamation, cheque bounce and criminal complaints. Practical guidance from FIR to trial.', 'LL.B., Lucknow University', 'within 6 hours'),
   ('isha-gupta', 'Isha Gupta', 'Family & Employment Lawyer', 'Delhi', '["Family Law","Employment"]', 5, 4.6, 41, 95, 10000, 14, '["English","Hindi"]', 'Affordable help with separation agreements, maintenance claims and workplace disputes for first-time clients.', 'LL.B., Symbiosis Law School', 'within 3 hours');
+
+-- Case requests from clients: area of law, city and court. The team calls the client to consult them.
+CREATE TABLE IF NOT EXISTS enquiries (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id     INT UNSIGNED NOT NULL,
+  practice_area VARCHAR(80)  NOT NULL,
+  city          VARCHAR(80)  NOT NULL,
+  court         VARCHAR(80)  NOT NULL,
+  court_name    VARCHAR(160) NULL,
+  details       TEXT         NULL,
+  call_time     ENUM('morning','afternoon','evening') NULL,
+  fee           INT UNSIGNED NOT NULL DEFAULT 0,            -- consultation fee at the time of the request
+  payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+  paid_at       DATETIME NULL,
+  status        ENUM('new','contacted','lawyer_assigned','closed') NOT NULL DEFAULT 'new',
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_enquiries_client (client_id),
+  INDEX idx_enquiries_status (status, created_at)
+);
+
+-- Settings the admin can change in the admin panel.
+CREATE TABLE IF NOT EXISTS settings (
+  name        VARCHAR(64)  PRIMARY KEY,
+  value       VARCHAR(255) NOT NULL,
+  updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499');

@@ -20,7 +20,7 @@ export function PageTitle({ title, back, children }: { title: string; back?: { h
 
 
 export function StatusPill({ status }: { status: string }) {
-  const strong = status === "active" || status === "paid" || status === "closed";
+  const strong = status === "active" || status === "paid" || status === "closed" || status === "new";
   const muted = status === "suspended" || status === "cancelled";
   return (
     <span

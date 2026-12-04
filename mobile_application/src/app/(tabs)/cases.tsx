@@ -19,8 +19,8 @@ export default function Cases() {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyTitle}>No cases yet</Text>
-        <Text style={styles.emptyBody}>Find a lawyer and book your case. It will show up here.</Text>
-        <Button title="Find a lawyer" onPress={() => router.push("/lawyers")} />
+        <Text style={styles.emptyBody}>Once a lawyer takes up your case, it will show up here.</Text>
+        <Button title="Go to my requests" variant="outline" onPress={() => router.push("/")} />
       </View>
     );
   }
