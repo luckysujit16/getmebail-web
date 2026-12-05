@@ -68,7 +68,7 @@ export default function BookCase() {
           <View style={{ flex: 1 }}>
             <Text style={styles.lawyerName}>{lawyer.name}</Text>
             <Text style={styles.lawyerSub}>
-              {lawyer.title} · ★ {lawyer.rating.toFixed(1)}
+              {lawyer.title}{lawyer.reviews > 0 ? ` · ★ ${lawyer.rating.toFixed(1)}` : ""}
             </Text>
           </View>
           <View style={styles.match}>

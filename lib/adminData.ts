@@ -120,25 +120,23 @@ export type LawyerInput = Omit<LawyerRow, "id">;
 /** Checks a lawyer form. Returns an error message, or null when it's fine. */
 export function validateLawyer(l: LawyerInput): string | null {
   if (!l.name.trim() || !l.title.trim() || !l.city.trim()) return "Name, title and city are required.";
+  if (!normalizePhone(l.phone)) return "Enter the lawyer's 10-digit Indian mobile number. It's required.";
   if (!l.practiceAreas.length) return "Pick at least one practice area.";
   if (!(l.fee > 0)) return "Case fee must be more than 0.";
   if (!(l.serviceCharge >= MIN_COMMISSION && l.serviceCharge <= MAX_COMMISSION))
     return `Aggregator service charge must be between ${MIN_COMMISSION}% and ${MAX_COMMISSION}%.`;
-  if (l.rating < 0 || l.rating > 5) return "Rating must be between 0 and 5.";
   if (!(LAWYER_STATUSES as readonly string[]).includes(l.status)) return "Invalid status.";
   return null;
 }
 
 const lawyerValues = (l: LawyerInput) => [
   l.name.trim(),
-  l.phone.trim() || null,
+  normalizePhone(l.phone) ?? (l.phone.trim() || null),
   l.email.trim() || null,
   l.title.trim(),
   l.city.trim(),
   JSON.stringify(l.practiceAreas),
   l.experience,
-  l.rating,
-  l.reviews,
   l.casesHandled,
   l.fee,
   l.serviceCharge,
@@ -156,9 +154,10 @@ export async function createLawyer(l: LawyerInput): Promise<string> {
   const [taken] = await pool.query<RowDataPacket[]>("SELECT id FROM lawyers WHERE id = ? OR id LIKE ?", [id, `${id}-%`]);
   if (taken.length) id = `${id}-${taken.length + 1}`;
   await pool.query(
-    `INSERT INTO lawyers (id, name, phone, email, title, city, practice_areas, experience_years, rating, reviews, cases_handled,
-                          fee, service_charge_pct, languages, bio, education, response_time, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    // rating and reviews start at 0 and only change through client reviews (lib/reviews.ts).
+    `INSERT INTO lawyers (id, name, phone, email, title, city, practice_areas, experience_years, cases_handled,
+                          fee, service_charge_pct, languages, bio, education, response_time, status, rating, reviews)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
     [id, ...lawyerValues(l)],
   );
   return id;
@@ -166,7 +165,7 @@ export async function createLawyer(l: LawyerInput): Promise<string> {
 
 export async function updateLawyer(id: string, l: LawyerInput) {
   await pool.query(
-    `UPDATE lawyers SET name=?, phone=?, email=?, title=?, city=?, practice_areas=?, experience_years=?, rating=?, reviews=?,
+    `UPDATE lawyers SET name=?, phone=?, email=?, title=?, city=?, practice_areas=?, experience_years=?,
             cases_handled=?, fee=?, service_charge_pct=?, languages=?, bio=?, education=?, response_time=?, status=?
       WHERE id = ?`,
     [...lawyerValues(l), id],

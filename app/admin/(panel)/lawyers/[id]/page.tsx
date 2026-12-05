@@ -12,7 +12,7 @@ export default async function EditLawyer({ params }: Props) {
   if (!lawyer) notFound();
   return (
     <>
-      <PageTitle title={lawyer.name} back={{ href: "/admin/lawyers/", label: "All lawyers" }}>
+      <PageTitle title={lawyer.name} crumbs={[{ label: "Lawyers", href: "/admin/lawyers/" }]}>
         <div className="flex items-center gap-3">
           <StatusPill status={lawyer.status} />
           {lawyer.status === "active" && (

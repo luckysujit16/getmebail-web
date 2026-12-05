@@ -148,6 +148,11 @@ CREATE TABLE IF NOT EXISTS enquiries (
   fee           INT UNSIGNED NOT NULL DEFAULT 0,            -- consultation fee at the time of the request
   payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
   paid_at       DATETIME NULL,
+  budget        INT UNSIGNED NULL,                          -- client's budget, entered by the admin after the call
+  budget_range  INT UNSIGNED NULL,                          -- ± allowed around the budget
+  list_fee      INT UNSIGNED NULL,                          -- fee to see the matching lawyers (frozen when the budget is set)
+  list_payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+  list_paid_at  DATETIME NULL,
   status        ENUM('new','contacted','lawyer_assigned','closed') NOT NULL DEFAULT 'new',
   created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_enquiries_client (client_id),
@@ -160,4 +165,29 @@ CREATE TABLE IF NOT EXISTS settings (
   value       VARCHAR(255) NOT NULL,
   updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
-INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499');
+INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499'), ('lawyer_list_fee', '1000');
+
+-- Lawyers a client was shown for a case request (after paying the lawyer list fee). Only these can be reviewed.
+CREATE TABLE IF NOT EXISTS enquiry_lawyers (
+  enquiry_id  INT UNSIGNED NOT NULL,
+  lawyer_id   VARCHAR(64)  NOT NULL,
+  shown_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (enquiry_id, lawyer_id),
+  KEY idx_enquiry_lawyers_lawyer (lawyer_id)
+);
+
+-- Client reviews: 1 to 5 stars per lawyer per request. lawyers.rating and lawyers.reviews are calculated from the visible ones.
+CREATE TABLE IF NOT EXISTS reviews (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id  INT UNSIGNED NOT NULL,
+  client_id   INT UNSIGNED NOT NULL,
+  lawyer_id   VARCHAR(64)  NOT NULL,
+  stars       TINYINT UNSIGNED NOT NULL,
+  comment     TEXT NULL,
+  status      ENUM('visible','hidden') NOT NULL DEFAULT 'visible',
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NULL,
+  UNIQUE KEY uniq_review (enquiry_id, lawyer_id),
+  KEY idx_reviews_lawyer (lawyer_id, status),
+  CONSTRAINT chk_review_stars CHECK (stars BETWEEN 1 AND 5)
+);

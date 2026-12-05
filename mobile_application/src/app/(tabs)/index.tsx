@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -5,7 +6,7 @@ import { Button } from "@/components/Button";
 import { CaseRequestForm } from "@/components/CaseRequestForm";
 import { QueryState } from "@/components/QueryState";
 import { C, R, S } from "@/constants/theme";
-import { CALL_TIMES, ENQUIRY_STATUS_LABEL, errorMessage, useEnquiries, usePayEnquiry, type Enquiry } from "@/lib/api";
+import { CALL_TIMES, ENQUIRY_STATUS_LABEL, errorMessage, useEnquiries, usePayEnquiry, useUnlockLawyers, type Enquiry } from "@/lib/api";
 import { formatMoney } from "@/lib/serviceCharge";
 import { useSession } from "@/lib/session";
 
@@ -20,6 +21,9 @@ export default function Home() {
   const [justSent, setJustSent] = useState<Enquiry | null>(null);
   const pay = usePayEnquiry();
   const [payError, setPayError] = useState<string | null>(null);
+  const unlock = useUnlockLawyers();
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const openMatches = (id: number) => router.push({ pathname: "/matches/[id]", params: { id: String(id) } });
 
   if (enquiries.isLoading || (enquiries.error && !enquiries.data)) {
     return <QueryState loading={enquiries.isLoading} error={enquiries.error} onRetry={() => enquiries.refetch()} />;
@@ -100,6 +104,30 @@ export default function Home() {
               {payError && pay.variables === e.id ? <Text style={styles.error}>{payError}</Text> : null}
             </View>
           )}
+          {e.paymentStatus === "paid" && e.budget != null && (
+            <View style={styles.matchBox}>
+              <Text style={styles.matchTitle}>Lawyers for your budget</Text>
+              <Text style={styles.sub}>
+                In {e.city}, {formatMoney(e.budgetMin ?? 0)} – {formatMoney(e.budgetMax ?? 0)}, best ranked first (up to 5)
+              </Text>
+              {e.listPaymentStatus === "paid" ? (
+                <Button title="See your lawyers" onPress={() => openMatches(e.id)} />
+              ) : (
+                <>
+                  <Button
+                    title={unlock.isPending && unlock.variables === e.id ? "Please wait…" : `Pay ${formatMoney(e.listFee ?? 0)} to see lawyers`}
+                    disabled={unlock.isPending}
+                    onPress={() => {
+                      setUnlockError(null);
+                      unlock.mutate(e.id, { onSuccess: () => openMatches(e.id), onError: (err) => setUnlockError(errorMessage(err)) });
+                    }}
+                  />
+                  <Text style={styles.small}>Test mode: no money is charged yet.</Text>
+                </>
+              )}
+              {unlockError && unlock.variables === e.id ? <Text style={styles.error}>{unlockError}</Text> : null}
+            </View>
+          )}
         </View>
       ))}
 
@@ -129,4 +157,7 @@ const styles = StyleSheet.create({
   sub: { color: C.textDim, fontSize: 13 },
   date: { color: C.textFaint, fontSize: 12, marginTop: 4 },
   error: { color: "#f87171", fontSize: 13 },
+  small: { color: C.textFaint, fontSize: 12 },
+  matchBox: { marginTop: S.md, paddingTop: S.md, borderTopColor: C.cardBorder, borderTopWidth: 1, gap: S.sm },
+  matchTitle: { color: C.text, fontSize: 15, fontWeight: "700" },
 });

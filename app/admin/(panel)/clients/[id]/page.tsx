@@ -11,7 +11,7 @@ export default async function EditClient({ params }: Props) {
   if (!client) notFound();
   return (
     <>
-      <PageTitle title={client.name} back={{ href: "/admin/clients/", label: "All clients" }}>
+      <PageTitle title={client.name} crumbs={[{ label: "Clients", href: "/admin/clients/" }]}>
         <StatusPill status={client.status} />
       </PageTitle>
       <ClientForm client={client} />

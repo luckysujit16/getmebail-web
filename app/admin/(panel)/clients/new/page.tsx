@@ -4,7 +4,7 @@ import { PageTitle } from "../../ui";
 export default function NewClient() {
   return (
     <>
-      <PageTitle title="Add client" back={{ href: "/admin/clients/", label: "All clients" }} />
+      <PageTitle title="Add client" crumbs={[{ label: "Clients", href: "/admin/clients/" }]} />
       <ClientForm />
     </>
   );

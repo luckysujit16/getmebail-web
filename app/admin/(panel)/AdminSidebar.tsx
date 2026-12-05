@@ -12,6 +12,7 @@ const ICONS = {
   cases: "M4 7h16v12H4V7Zm5 0V5h6v2M4 12h16",
   enquiries: "M4 5h16v11H8l-4 4V5Zm4 4h8M8 12h5",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 2h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z",
+  reviews: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z",
   site: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
   collapse: "M15 6l-6 6 6 6",
@@ -32,6 +33,7 @@ const NAV = [
   { href: "/admin/enquiries/", label: "Case requests", icon: ICONS.enquiries },
   { href: "/admin/clients/", label: "Clients", icon: ICONS.clients },
   { href: "/admin/cases/", label: "Cases", icon: ICONS.cases },
+  { href: "/admin/reviews/", label: "Reviews", icon: ICONS.reviews },
   { href: "/admin/settings/", label: "Settings", icon: ICONS.settings },
 ];
 

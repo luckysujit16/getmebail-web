@@ -3,6 +3,8 @@ import { LAWYER_STATUSES, listLawyersAdmin } from "@/lib/adminData";
 import { formatMoney, tierFor } from "@/lib/commission";
 import { changeLawyerStatus } from "../../actions";
 import { pageParam } from "@/lib/pagination";
+import ActionForm, { SubmitButton } from "../../_state/ActionForm";
+import LiveFilters from "../LiveFilters";
 import { PageTitle, Pagination, StatusPill, td, th } from "../ui";
 
 type Props = { searchParams: Promise<{ q?: string; status?: string; page?: string }> };
@@ -13,7 +15,6 @@ export default async function AdminLawyers({ searchParams }: Props) {
   const status = sp.status ?? "";
   const data = await listLawyersAdmin({ q, status, page: pageParam(sp.page) });
   const lawyers = data.rows;
-  const returnTo = `/admin/lawyers/?${new URLSearchParams({ q, status, page: String(data.page) }).toString()}`;
 
   return (
     <>
@@ -21,16 +22,10 @@ export default async function AdminLawyers({ searchParams }: Props) {
         <Link href="/admin/lawyers/new/" className="btn-primary">+ Add lawyer</Link>
       </PageTitle>
 
-      <form className="mb-6 flex flex-wrap gap-3">
-        <input name="q" defaultValue={q} placeholder="Search name, city, phone, email" className="input !w-72" />
-        <select name="status" defaultValue={status} className="input !w-44">
-          <option value="">All statuses</option>
-          {LAWYER_STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        <button className="btn-outline">Filter</button>
-      </form>
+      <LiveFilters
+        search={{ placeholder: "Search name, city, phone, email" }}
+        selects={[{ name: "status", label: "Status", options: [["", "All statuses"], ...LAWYER_STATUSES.map((s) => [s, s] as [string, string])] }]}
+      />
 
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
@@ -62,22 +57,20 @@ export default async function AdminLawyers({ searchParams }: Props) {
                   <div className="flex flex-wrap gap-2">
                     <Link href={`/admin/lawyers/${l.id}/`} className="btn-outline !px-3 !py-1 text-xs">Edit</Link>
                     {l.status !== "active" && (
-                      <form action={changeLawyerStatus}>
+                      <ActionForm action={changeLawyerStatus}>
                         <input type="hidden" name="id" value={l.id} />
                         <input type="hidden" name="name" value={l.name} />
                         <input type="hidden" name="status" value="active" />
-                        <input type="hidden" name="returnTo" value={returnTo} />
-                        <button className="btn-primary !px-3 !py-1 text-xs">{l.status === "pending" ? "Approve" : "Reactivate"}</button>
-                      </form>
+                        <SubmitButton className="btn-primary !px-3 !py-1 text-xs">{l.status === "pending" ? "Approve" : "Reactivate"}</SubmitButton>
+                      </ActionForm>
                     )}
                     {l.status === "active" && (
-                      <form action={changeLawyerStatus}>
+                      <ActionForm action={changeLawyerStatus}>
                         <input type="hidden" name="id" value={l.id} />
                         <input type="hidden" name="name" value={l.name} />
                         <input type="hidden" name="status" value="suspended" />
-                        <input type="hidden" name="returnTo" value={returnTo} />
-                        <button className="btn-outline !px-3 !py-1 text-xs">Suspend</button>
-                      </form>
+                        <SubmitButton className="btn-outline !px-3 !py-1 text-xs">Suspend</SubmitButton>
+                      </ActionForm>
                     )}
                   </div>
                 </td>

@@ -48,6 +48,7 @@ export default function RootLayout() {
           <Stack.Protected guard={isClient}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="lawyer/[id]" options={{ title: "Lawyer" }} />
+            <Stack.Screen name="matches/[id]" options={{ title: "Your lawyers" }} />
             <Stack.Screen name="book/[id]" options={{ title: "Book a case", presentation: "modal" }} />
           </Stack.Protected>
           {/* Lawyers get their own home: approval status, listing and cases. */}

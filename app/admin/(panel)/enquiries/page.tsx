@@ -1,8 +1,10 @@
-import { CALL_TIMES, ENQUIRY_STATUSES, listEnquiriesAdmin } from "@/lib/enquiries";
+import { CALL_TIMES, ENQUIRY_STATUSES, listEnquiriesAdminWithMatches, MAX_MATCHES } from "@/lib/enquiries";
 import { formatMoney } from "@/lib/commission";
 import { pageParam } from "@/lib/pagination";
-import { changeEnquiryStatus, removeEnquiry } from "../../actions";
+import { changeEnquiryStatus, removeEnquiry, saveEnquiryBudget } from "../../actions";
 import DeleteButton from "../DeleteButton";
+import ActionForm, { SubmitButton } from "../../_state/ActionForm";
+import LiveFilters from "../LiveFilters";
 import { PageTitle, Pagination, StatusPill, td, th } from "../ui";
 
 export const dynamic = "force-dynamic";
@@ -13,23 +15,14 @@ type Props = { searchParams: Promise<{ status?: string; page?: string }> };
 export default async function AdminEnquiries({ searchParams }: Props) {
   const sp = await searchParams;
   const status = sp.status ?? "";
-  const data = await listEnquiriesAdmin(status, pageParam(sp.page));
-  const returnTo = `/admin/enquiries/?${new URLSearchParams({ status, page: String(data.page) }).toString()}`;
+  const data = await listEnquiriesAdminWithMatches(status, pageParam(sp.page));
   return (
     <>
       <PageTitle title="Case requests" />
       <p className="-mt-4 mb-6 text-sm text-white/60">Clients who told us about their case in the app. Call the ones who have paid the consultation fee, then update the status.</p>
-      <form className="mb-6 flex flex-wrap gap-3">
-        <select name="status" defaultValue={status} className="input !w-52">
-          <option value="">All statuses</option>
-          {ENQUIRY_STATUSES.map((s) => (
-            <option key={s} value={s}>{s.replace("_", " ")}</option>
-          ))}
-        </select>
-        <button className="btn-outline">Filter</button>
-      </form>
+      <LiveFilters selects={[{ name: "status", label: "Status", className: "!w-52", options: [["", "All statuses"], ...ENQUIRY_STATUSES.map((s) => [s, s.replace("_", " ")] as [string, string])] }]} />
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[980px] text-sm">
+        <table className="w-full min-w-[1250px] text-sm">
           <thead className="border-b border-white/10">
             <tr>
               <th className={th}>Request</th>
@@ -38,6 +31,7 @@ export default async function AdminEnquiries({ searchParams }: Props) {
               <th className={th}>City</th>
               <th className={th}>Court</th>
               <th className={th}>Consultation fee</th>
+              <th className={th}>Budget and lawyers</th>
               <th className={th}>Status</th>
               <th className={th}>Change status</th>
               <th className={th}></th>
@@ -67,23 +61,52 @@ export default async function AdminEnquiries({ searchParams }: Props) {
                   {e.fee > 0 ? formatMoney(e.fee) : "Free"}
                   <div className="mt-1"><StatusPill status={e.paymentStatus === "paid" ? "paid" : "unpaid"} /></div>
                 </td>
+                <td className={td}>
+                  <ActionForm action={saveEnquiryBudget} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={e.id} />
+                    <label className="text-[10px] uppercase tracking-widest text-white/40">
+                      Budget ₹
+                      <input name="budget" type="number" min={1} step={1} defaultValue={e.budget ?? ""} className="input mt-1 !w-24 !px-2 !py-1.5 text-xs" />
+                    </label>
+                    <label className="text-[10px] uppercase tracking-widest text-white/40">
+                      ± Range ₹
+                      <input name="range" type="number" min={0} step={1} defaultValue={e.budgetRange ?? ""} className="input mt-1 !w-24 !px-2 !py-1.5 text-xs" />
+                    </label>
+                    <SubmitButton className="btn-outline !px-3 !py-1 text-xs">Save</SubmitButton>
+                  </ActionForm>
+                  {e.budget != null && (
+                    <div className="mt-2 space-y-1 text-xs">
+                      <p className="font-semibold">
+                        {formatMoney(e.budgetMin!)} – {formatMoney(e.budgetMax!)}
+                      </p>
+                      <p className={e.matches ? "text-white/60" : "text-red-300"}>
+                        {e.matches
+                          ? `${e.matches} lawyer${e.matches === 1 ? "" : "s"} match${e.matches === 1 ? "es" : ""} (max ${MAX_MATCHES})`
+                          : "No active lawyers in this city and range. Widen the range."}
+                      </p>
+                      <p className="text-white/60">
+                        List fee {e.listFee ? formatMoney(e.listFee) : "free"}{" "}
+                        <StatusPill status={e.listPaymentStatus === "paid" ? "paid" : "unpaid"} />
+                      </p>
+                    </div>
+                  )}
+                </td>
                 <td className={td}><StatusPill status={e.status} /></td>
                 <td className={td}>
-                  <form action={changeEnquiryStatus} className="flex gap-2">
+                  <ActionForm action={changeEnquiryStatus} className="flex gap-2">
                     <input type="hidden" name="id" value={e.id} />
-                    <input type="hidden" name="returnTo" value={returnTo} />
                     <select name="status" defaultValue={e.status} className="input !w-40 !py-1.5 text-xs">
                       {ENQUIRY_STATUSES.map((s) => (
                         <option key={s} value={s}>{s.replace("_", " ")}</option>
                       ))}
                     </select>
-                    <button className="btn-outline !px-3 !py-1 text-xs">Update</button>
-                  </form>
+                    <SubmitButton className="btn-outline !px-3 !py-1 text-xs">Update</SubmitButton>
+                  </ActionForm>
                 </td>
                 <td className={td}>
                   <DeleteButton
                     action={removeEnquiry}
-                    fields={{ id: String(e.id), returnTo }}
+                    fields={{ id: String(e.id) }}
                     title={`Delete request #${e.id}?`}
                     message={`${e.practiceArea} case from ${e.clientName || "this client"} in ${e.city}. This can't be undone.`}
                   />
@@ -91,7 +114,7 @@ export default async function AdminEnquiries({ searchParams }: Props) {
               </tr>
             ))}
             {data.rows.length === 0 && (
-              <tr><td className={`${td} text-white/50`} colSpan={9}>No case requests yet.</td></tr>
+              <tr><td className={`${td} text-white/50`} colSpan={10}>No case requests yet.</td></tr>
             )}
           </tbody>
         </table>

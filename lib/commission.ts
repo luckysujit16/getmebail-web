@@ -36,6 +36,13 @@ export function rankScore(l: { commission: number; rating: number; experience: n
   return (c - MIN_COMMISSION) * 4 + l.rating * 6 + Math.min(l.experience, 25) * 0.2;
 }
 
+const MAX_RANK_SCORE = rankScore({ commission: MAX_COMMISSION, rating: 5, experience: 25 });
+
+/** Ranking score out of 100, shown to lawyers. Rises with the aggregator service charge; rating and experience add to it. */
+export function rankScore100(l: { commission: number; rating: number; experience: number }): number {
+  return Math.round((rankScore(l) / MAX_RANK_SCORE) * 100);
+}
+
 export function splitFee(fee: number, commission: number) {
   const c = clampCommission(commission);
   const platform = Math.round(fee * c) / 100;

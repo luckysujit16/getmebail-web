@@ -2,6 +2,8 @@ import { CASE_STATUSES, listCasesAdmin } from "@/lib/adminData";
 import { formatMoney } from "@/lib/commission";
 import { changeCaseStatus } from "../../actions";
 import { pageParam } from "@/lib/pagination";
+import ActionForm, { SubmitButton } from "../../_state/ActionForm";
+import LiveFilters from "../LiveFilters";
 import { PageTitle, Pagination, StatusPill, td, th } from "../ui";
 
 type Props = { searchParams: Promise<{ status?: string; page?: string }> };
@@ -11,19 +13,10 @@ export default async function AdminCases({ searchParams }: Props) {
   const status = sp.status ?? "";
   const data = await listCasesAdmin(status, pageParam(sp.page));
   const cases = data.rows;
-  const returnTo = `/admin/cases/?${new URLSearchParams({ status, page: String(data.page) }).toString()}`;
   return (
     <>
       <PageTitle title="Cases" />
-      <form className="mb-6 flex flex-wrap gap-3">
-        <select name="status" defaultValue={status} className="input !w-52">
-          <option value="">All statuses</option>
-          {CASE_STATUSES.map((s) => (
-            <option key={s} value={s}>{s.replace("_", " ")}</option>
-          ))}
-        </select>
-        <button className="btn-outline">Filter</button>
-      </form>
+      <LiveFilters selects={[{ name: "status", label: "Status", className: "!w-52", options: [["", "All statuses"], ...CASE_STATUSES.map((s) => [s, s.replace("_", " ")] as [string, string])] }]} />
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[980px] text-sm">
           <thead className="border-b border-white/10">
@@ -54,16 +47,15 @@ export default async function AdminCases({ searchParams }: Props) {
                 <td className={td}>{formatMoney(k.lawyerPayout)}</td>
                 <td className={td}><StatusPill status={k.status} /></td>
                 <td className={td}>
-                  <form action={changeCaseStatus} className="flex gap-2">
+                  <ActionForm action={changeCaseStatus} className="flex gap-2">
                     <input type="hidden" name="caseNo" value={k.caseNo} />
-                    <input type="hidden" name="returnTo" value={returnTo} />
                     <select name="status" defaultValue={k.status} className="input !w-40 !py-1.5 text-xs">
                       {CASE_STATUSES.map((s) => (
                         <option key={s} value={s}>{s.replace("_", " ")}</option>
                       ))}
                     </select>
-                    <button className="btn-outline !px-3 !py-1 text-xs">Update</button>
-                  </form>
+                    <SubmitButton className="btn-outline !px-3 !py-1 text-xs">Update</SubmitButton>
+                  </ActionForm>
                 </td>
               </tr>
             ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   MAX_COMMISSION,
   MIN_COMMISSION,
@@ -8,6 +8,7 @@ import {
   estimatedMonthlyCases,
   formatMoney,
   rankScore,
+  rankScore100,
   splitFee,
   tierFor,
   visibilityMultiplier,
@@ -15,7 +16,12 @@ import {
 import { PRACTICE_AREAS, type Lawyer } from "@/lib/lawyers";
 
 /** Lets a lawyer see how their aggregator service charge choice affects payout and ranking. No account needed. */
+/** Clients see at most this many lawyers per request (the same cap the app uses). */
+const SHOWN_PER_REQUEST = 5;
+
 export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) {
+  const cities = useMemo(() => [...new Set(lawyers.map((l) => l.city))].sort(), [lawyers]);
+  const [city, setCity] = useState<string>(() => (cities.includes("Pune") ? "Pune" : cities[0] ?? ""));
   const [area, setArea] = useState<string>("Family Law");
   const [fee, setFee] = useState(20000);
   const [rating, setRating] = useState(4.6);
@@ -27,7 +33,8 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
   const mult = visibilityMultiplier(c);
 
   const ranking = useMemo(() => {
-    const peers = lawyers.filter((l) => l.practiceAreas.includes(area)).map((l) => ({
+    // Clients are matched with lawyers in their own city, so you only compete with lawyers there.
+    const peers = lawyers.filter((l) => l.city === city && l.practiceAreas.includes(area)).map((l) => ({
       id: l.id,
       name: l.name,
       commission: l.commission,
@@ -37,13 +44,26 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
     }));
     const me = { id: "you", name: "You", commission: c, rating, experience, you: true };
     return [...peers, me].sort((a, b) => rankScore(b) - rankScore(a));
-  }, [lawyers, area, c, rating, experience]);
+  }, [lawyers, city, area, c, rating, experience]);
   const position = ranking.findIndex((r) => r.you) + 1;
+  const inTop = position <= SHOWN_PER_REQUEST;
+  // Keep the list short: the top 5, then the lawyers just around you.
+  const rows = ranking
+    .map((r, i) => ({ ...r, rank: i + 1 }))
+    .filter((r) => r.rank <= SHOWN_PER_REQUEST || Math.abs(r.rank - position) <= 1);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <div className="card p-6 sm:p-8">
         <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="sim-city">City you practise in</label>
+            <select id="sim-city" className="input" value={city} onChange={(e) => setCity(e.target.value)}>
+              {cities.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="label" htmlFor="sim-area">Practice area</label>
             <select id="sim-area" className="input" value={area} onChange={(e) => setArea(e.target.value)}>
@@ -111,30 +131,50 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
       </div>
 
       <div className="card self-start p-6">
-        <p className="eyebrow">Your rank · {area}</p>
+        <p className="eyebrow">Your rank · {area} · {city}</p>
         <p className="mt-2 font-display text-4xl font-bold">
           #{position}
           <span className="text-lg text-white/40"> of {ranking.length}</span>
         </p>
+        <p className="mt-1 text-sm text-white/70">
+          Ranking score <strong className="text-white">{rankScore100({ commission: c, rating, experience })}</strong>/100
+        </p>
+        <p className={`mt-2 text-sm ${inTop ? "text-white" : "text-white/60"}`}>
+          {inTop
+            ? `You're in the top ${SHOWN_PER_REQUEST}: you'd be shown to clients here whose budget fits your fee.`
+            : `Clients see the top ${SHOWN_PER_REQUEST} lawyers whose fee fits their budget. Raise your aggregator service charge to move up.`}
+        </p>
         <ol className="mt-5 space-y-1">
-          {ranking.map((r, i) => (
+          {rows.map((r, i) => (
+            <Fragment key={r.id}>
+            {i > 0 && r.rank - rows[i - 1].rank > 1 && (
+              <li aria-hidden className="px-3 py-1 font-mono text-xs text-white/30">· · ·</li>
+            )}
             <li
-              key={r.id}
               className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
                 r.you ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.35)]" : "text-white/80"
               }`}
             >
               <span className="flex items-center gap-3">
-                <span className="w-6 font-mono text-xs">#{i + 1}</span>
+                <span className="w-8 font-mono text-xs">#{r.rank}</span>
                 <span className="truncate">{r.you ? "You" : r.name}</span>
               </span>
               <span className={`font-mono text-[11px] ${r.you ? "text-black/60" : "text-white/40"}`}>
-                {r.commission}% · ★{r.rating.toFixed(1)}
+                {r.commission}% · ★{r.rating.toFixed(1)} · {rankScore100(r)}
               </span>
             </li>
+            {r.rank === SHOWN_PER_REQUEST && ranking.length > SHOWN_PER_REQUEST && (
+              <li aria-hidden className="mt-2 border-t border-dashed border-white/20 pt-2 font-mono text-[10px] uppercase tracking-widest text-white/40">
+                Shown to clients above this line
+              </li>
+            )}
+            </Fragment>
           ))}
         </ol>
-        <p className="mt-4 text-xs text-white/40">Move the aggregator service charge slider to see your position change.</p>
+        <p className="mt-4 text-xs text-white/40">
+          Each row: aggregator service charge · client rating · ranking score. A higher aggregator service charge raises your
+          ranking score; your ★ rating comes only from client reviews.
+        </p>
       </div>
     </div>
   );

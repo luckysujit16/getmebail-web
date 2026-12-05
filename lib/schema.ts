@@ -65,13 +65,42 @@ export function ensureSchema() {
     await addColumn("enquiries", "paid_at", "DATETIME NULL AFTER payment_status");
     // Free requests (fee 0, including ones made before the fee existed) need no payment.
     await pool.query("UPDATE enquiries SET payment_status = 'paid' WHERE fee = 0 AND payment_status = 'unpaid'");
+    // After the call: client's budget, the ± range the admin allows, and the fee to unlock the matching lawyers.
+    await addColumn("enquiries", "budget", "INT UNSIGNED NULL AFTER paid_at");
+    await addColumn("enquiries", "budget_range", "INT UNSIGNED NULL AFTER budget");
+    await addColumn("enquiries", "list_fee", "INT UNSIGNED NULL AFTER budget_range");
+    await addColumn("enquiries", "list_payment_status", "ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid' AFTER list_fee");
+    await addColumn("enquiries", "list_paid_at", "DATETIME NULL AFTER list_payment_status");
     // Settings the admin can change in the admin panel (e.g. consultation_fee).
     await pool.query(`CREATE TABLE IF NOT EXISTS settings (
       name        VARCHAR(64)  PRIMARY KEY,
       value       VARCHAR(255) NOT NULL,
       updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`);
-    await pool.query("INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499')");
+    await pool.query("INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499'), ('lawyer_list_fee', '1000')");
+    // Lawyers a client was shown for a request (after paying the list fee). Only these can be reviewed.
+    await pool.query(`CREATE TABLE IF NOT EXISTS enquiry_lawyers (
+      enquiry_id  INT UNSIGNED NOT NULL,
+      lawyer_id   VARCHAR(64)  NOT NULL,
+      shown_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (enquiry_id, lawyer_id),
+      KEY idx_enquiry_lawyers_lawyer (lawyer_id)
+    )`);
+    // Client reviews. lawyers.rating and lawyers.reviews are calculated from the visible ones.
+    await pool.query(`CREATE TABLE IF NOT EXISTS reviews (
+      id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      enquiry_id  INT UNSIGNED NOT NULL,
+      client_id   INT UNSIGNED NOT NULL,
+      lawyer_id   VARCHAR(64)  NOT NULL,
+      stars       TINYINT UNSIGNED NOT NULL,
+      comment     TEXT NULL,
+      status      ENUM('visible','hidden') NOT NULL DEFAULT 'visible',
+      created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at  TIMESTAMP NULL,
+      UNIQUE KEY uniq_review (enquiry_id, lawyer_id),
+      KEY idx_reviews_lawyer (lawyer_id, status),
+      CONSTRAINT chk_review_stars CHECK (stars BETWEEN 1 AND 5)
+    )`);
   })().catch((e) => {
     ready = null; // try again on the next request
     throw e;

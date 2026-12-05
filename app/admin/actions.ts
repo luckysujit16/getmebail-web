@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { deleteEnquiry, ENQUIRY_STATUSES, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
-import { MAX_CONSULTATION_FEE, setConsultationFee } from "@/lib/settings";
+import type { ActionResult } from "@/lib/actionResult";
+import { deleteEnquiry, ENQUIRY_STATUSES, setEnquiryBudget, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
+import { REVIEW_STATUSES, setReviewStatus, type ReviewStatus } from "@/lib/reviews";
+import { MAX_FEE_SETTING, setConsultationFee, setLawyerListFee } from "@/lib/settings";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/adminAuth";
 import {
   CASE_STATUSES,
@@ -35,6 +37,24 @@ function go(path: string, type: "success" | "error", msg: string): never {
   redirect(url.pathname + url.search);
 }
 const back = (path: string, error: string) => go(path, "error", error);
+
+/** A validation or save error in an inline admin action: shown as an error toast, no page change. */
+class Fail extends Error {}
+function fail(message: string): never {
+  throw new Fail(message);
+}
+/**
+ * Runs an inline admin action (status change, budget, delete, settings) and returns the message for the toast
+ * instead of redirecting, so the page updates in place. Redirects (e.g. signed out) still go through.
+ */
+async function attempt(run: () => Promise<string>): Promise<ActionResult> {
+  try {
+    return { ok: true, message: await run() };
+  } catch (e) {
+    if (e instanceof Fail) return { ok: false, message: e.message };
+    throw e;
+  }
+}
 
 export async function login(form: FormData) {
   if (!checkCredentials(str(form, "username"), str(form, "password"))) back("/admin/login/", "Wrong username or password.");
@@ -95,20 +115,22 @@ export async function saveLawyer(form: FormData) {
   go("/admin/lawyers/", "success", id ? `${data.name} saved.` : `${data.name} added.`);
 }
 
-export async function changeLawyerStatus(form: FormData) {
-  await requireAdmin();
-  const status = str(form, "status");
-  const returnTo = str(form, "returnTo") || "/admin/lawyers/";
-  if (!(LAWYER_STATUSES as readonly string[]).includes(status)) back(returnTo, "Invalid status.");
-  try {
-    await setLawyerStatus(str(form, "id"), status as LawyerStatus);
-  } catch (e) {
-    console.error(e);
-    back(returnTo, "Could not change the status. Check the server log.");
-  }
-  refreshPublic();
-  const name = str(form, "name") || "Lawyer";
-  go(returnTo, "success", status === "active" ? `${name} is now active.` : `${name} is now ${status}.`);
+export async function changeLawyerStatus(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const status = str(form, "status");
+    if (!(LAWYER_STATUSES as readonly string[]).includes(status)) fail("Invalid status.");
+    try {
+      await setLawyerStatus(str(form, "id"), status as LawyerStatus);
+    } catch (e) {
+      console.error(e);
+      fail("Could not change the status. Check the server log.");
+    }
+    refreshPublic();
+    const name = str(form, "name") || "Lawyer";
+    revalidatePath("/admin", "layout");
+    return status === "active" ? `${name} is now active.` : `${name} is now ${status}.`;
+  });
 }
 
 export async function saveClient(form: FormData) {
@@ -134,80 +156,132 @@ export async function saveClient(form: FormData) {
   go("/admin/clients/", "success", id ? `${data.name} saved.` : `${data.name} added.`);
 }
 
-export async function changeClientStatus(form: FormData) {
-  await requireAdmin();
-  const status = str(form, "status");
-  const returnTo = str(form, "returnTo") || "/admin/clients/";
-  if (!(CLIENT_STATUSES as readonly string[]).includes(status)) back(returnTo, "Invalid status.");
-  try {
-    await setClientStatus(Number(str(form, "id")), status as ClientStatus);
-  } catch (e) {
-    console.error(e);
-    back(returnTo, "Could not change the status. Check the server log.");
-  }
-  const name = str(form, "name") || "Client";
-  go(returnTo, "success", status === "active" ? `${name} is active again.` : `${name} is now suspended.`);
+export async function changeClientStatus(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const status = str(form, "status");
+    if (!(CLIENT_STATUSES as readonly string[]).includes(status)) fail("Invalid status.");
+    try {
+      await setClientStatus(Number(str(form, "id")), status as ClientStatus);
+    } catch (e) {
+      console.error(e);
+      fail("Could not change the status. Check the server log.");
+    }
+    const name = str(form, "name") || "Client";
+    revalidatePath("/admin", "layout");
+    return status === "active" ? `${name} is active again.` : `${name} is now suspended.`;
+  });
 }
 
-export async function changeCaseStatus(form: FormData) {
-  await requireAdmin();
-  const status = str(form, "status");
-  const caseNo = str(form, "caseNo");
-  const returnTo = str(form, "returnTo") || "/admin/cases/";
-  if (!(CASE_STATUSES as readonly string[]).includes(status)) back(returnTo, "Invalid status.");
-  try {
-    await setCaseStatus(caseNo, status as CaseStatus);
-  } catch (e) {
-    console.error(e);
-    back(returnTo, "Could not update the case. Check the server log.");
-  }
-  revalidatePath("/admin/cases/");
-  go(returnTo, "success", `${caseNo} is now ${status.replace("_", " ")}.`);
+export async function changeCaseStatus(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const status = str(form, "status");
+    const caseNo = str(form, "caseNo");
+    if (!(CASE_STATUSES as readonly string[]).includes(status)) fail("Invalid status.");
+    try {
+      await setCaseStatus(caseNo, status as CaseStatus);
+    } catch (e) {
+      console.error(e);
+      fail("Could not update the case. Check the server log.");
+    }
+    revalidatePath("/admin", "layout");
+    return `${caseNo} is now ${status.replace("_", " ")}.`;
+  });
 }
 
-export async function changeEnquiryStatus(form: FormData) {
-  await requireAdmin();
-  const status = str(form, "status");
-  const id = Number(str(form, "id"));
-  const returnTo = str(form, "returnTo") || "/admin/enquiries/";
-  if (!(ENQUIRY_STATUSES as readonly string[]).includes(status) || !id) back(returnTo, "Invalid status.");
-  try {
-    await setEnquiryStatus(id, status as EnquiryStatus);
-  } catch (e) {
-    console.error(e);
-    back(returnTo, "Could not update the request. Check the server log.");
-  }
-  revalidatePath("/admin/enquiries/");
-  go(returnTo, "success", `Request #${id} is now ${status.replace("_", " ")}.`);
+export async function changeEnquiryStatus(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const status = str(form, "status");
+    const id = Number(str(form, "id"));
+    if (!(ENQUIRY_STATUSES as readonly string[]).includes(status) || !id) fail("Invalid status.");
+    try {
+      await setEnquiryStatus(id, status as EnquiryStatus);
+    } catch (e) {
+      console.error(e);
+      fail("Could not update the request. Check the server log.");
+    }
+    revalidatePath("/admin", "layout");
+    return `Request #${id} is now ${status.replace("_", " ")}.`;
+  });
 }
 
-export async function saveSettings(form: FormData) {
-  await requireAdmin();
-  const raw = str(form, "consultationFee").trim();
-  const fee = Number(raw);
-  if (raw === "" || !Number.isInteger(fee) || fee < 0 || fee > MAX_CONSULTATION_FEE)
-    back("/admin/settings/", `Consultation fee must be a whole number of rupees between 0 and ${MAX_CONSULTATION_FEE}.`);
-  try {
-    await setConsultationFee(fee);
-  } catch (e) {
-    console.error(e);
-    back("/admin/settings/", "Could not save settings. Check the server log.");
-  }
-  revalidatePath("/admin/settings/");
-  go("/admin/settings/", "success", fee === 0 ? "Consultation is now free." : `Consultation fee set to ₹${fee}.`);
+export async function saveSettings(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const read = (k: string) => {
+      const raw = str(form, k).trim();
+      const n = Number(raw);
+      return raw !== "" && Number.isInteger(n) && n >= 0 && n <= MAX_FEE_SETTING ? n : null;
+    };
+    const fee = read("consultationFee");
+    const listFee = read("lawyerListFee");
+    if (fee === null || listFee === null) fail(`Fees must be whole numbers of rupees between 0 and ${MAX_FEE_SETTING}.`);
+    try {
+      await setConsultationFee(fee!);
+      await setLawyerListFee(listFee!);
+    } catch (e) {
+      console.error(e);
+      fail("Could not save settings. Check the server log.");
+    }
+    revalidatePath("/admin", "layout");
+    return "Settings saved.";
+  });
 }
 
-export async function removeEnquiry(form: FormData) {
-  await requireAdmin();
-  const id = Number(str(form, "id"));
-  const returnTo = str(form, "returnTo") || "/admin/enquiries/";
-  if (!id) back(returnTo, "Request not found.");
-  try {
-    await deleteEnquiry(id);
-  } catch (e) {
-    console.error(e);
-    back(returnTo, "Could not delete the request. Check the server log.");
-  }
-  revalidatePath("/admin/enquiries/");
-  go(returnTo, "success", `Request #${id} deleted.`);
+export async function saveEnquiryBudget(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const id = Number(str(form, "id"));
+    const budget = Number(str(form, "budget").replace(/[,\s]/g, ""));
+    const range = Number(str(form, "range").replace(/[,\s]/g, "") || "0");
+    if (!id) fail("Request not found.");
+    if (!Number.isInteger(budget) || budget <= 0 || budget > 100_000_000) fail("Enter the client's budget in rupees.");
+    if (!Number.isInteger(range) || range < 0 || range > budget) fail("Range must be 0 or more, and not more than the budget.");
+    try {
+      await setEnquiryBudget(id, budget, range);
+    } catch (e) {
+      console.error(e);
+      fail("Could not save the budget. Check the server log.");
+    }
+    const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+    revalidatePath("/admin", "layout");
+    return `Request #${id}: lawyers between ${inr(budget - range)} and ${inr(budget + range)}.`;
+  });
+}
+
+export async function removeEnquiry(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const id = Number(str(form, "id"));
+    if (!id) fail("Request not found.");
+    try {
+      await deleteEnquiry(id);
+    } catch (e) {
+      console.error(e);
+      fail("Could not delete the request. Check the server log.");
+    }
+    revalidatePath("/admin", "layout");
+    return `Request #${id} deleted.`;
+  });
+}
+
+export async function changeReviewStatus(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const id = Number(str(form, "id"));
+    const status = str(form, "status");
+    if (!id || !(REVIEW_STATUSES as readonly string[]).includes(status)) fail("Invalid review.");
+    let lawyerName = "the lawyer";
+    try {
+      ({ lawyerName } = await setReviewStatus(id, status as ReviewStatus));
+    } catch (e) {
+      console.error(e);
+      fail("Could not update the review. Check the server log.");
+    }
+    refreshPublic();
+    revalidatePath("/admin", "layout");
+    return status === "hidden" ? `Review hidden. ${lawyerName}'s rating is updated.` : `Review shown again. ${lawyerName}'s rating is updated.`;
+  });
 }

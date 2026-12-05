@@ -2,18 +2,35 @@ import Link from "next/link";
 import type { Paged } from "@/lib/pagination";
 
 // Small shared pieces for admin pages.
-export function PageTitle({ title, back, children }: { title: string; back?: { href: string; label: string }; children?: React.ReactNode }) {
+export type Crumb = { label: string; href: string };
+
+/**
+ * Page heading with a breadcrumb trail below it: Dashboard › (crumbs…) › this page.
+ * Every crumb except the last is a link, so you can step back up. The Dashboard itself has no trail.
+ */
+export function PageTitle({ title, crumbs = [], children }: { title: string; crumbs?: Crumb[]; children?: React.ReactNode }) {
+  const trail: Crumb[] = title === "Dashboard" ? [] : [{ label: "Dashboard", href: "/admin/" }, ...crumbs];
   return (
     <div className="mb-8">
-      {back && (
-        <Link href={back.href} className="mb-3 inline-flex items-center gap-1.5 text-sm text-white/60 transition hover:text-white">
-          <span aria-hidden>←</span> {back.label}
-        </Link>
-      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-3xl font-bold sm:text-4xl">{title}</h1>
         {children}
       </div>
+      {trail.length > 0 && (
+        <nav aria-label="Breadcrumb" className="mt-2">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-white/50">
+            {trail.map((c) => (
+              <li key={c.href} className="flex items-center gap-1.5">
+                <Link href={c.href} className="transition hover:text-white hover:underline underline-offset-4">
+                  {c.label}
+                </Link>
+                <span aria-hidden className="text-white/25">›</span>
+              </li>
+            ))}
+            <li aria-current="page" className="max-w-[40ch] truncate text-white/80">{title}</li>
+          </ol>
+        </nav>
+      )}
     </div>
   );
 }

@@ -33,7 +33,7 @@ export default function LawyerCard({ lawyer, rank }: { lawyer: Lawyer; rank?: nu
       <dl className="mt-5 grid grid-cols-3 rounded-xl border border-white/10 bg-black/40 py-3 text-center text-sm">
         <div>
           <dt className="font-mono text-[10px] uppercase tracking-widest text-white/40">Rating</dt>
-          <dd className="mt-0.5 font-semibold">★ {lawyer.rating.toFixed(1)}</dd>
+          <dd className="mt-0.5 font-semibold">{lawyer.reviews > 0 ? `★ ${lawyer.rating.toFixed(1)}` : "New"}</dd>
         </div>
         <div className="border-x border-white/10">
           <dt className="font-mono text-[10px] uppercase tracking-widest text-white/40">Exp.</dt>

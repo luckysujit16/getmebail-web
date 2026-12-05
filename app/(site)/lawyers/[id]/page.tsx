@@ -5,6 +5,7 @@ import Avatar from "@/components/Avatar";
 import TierBadge from "@/components/TierBadge";
 import { getLawyerById } from "@/lib/api";
 import { formatMoney } from "@/lib/commission";
+import { publicReviews } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LawyerProfile({ params }: Props) {
   const { id } = await params;
   const l = await getLawyerById(id);
+  const reviews = l ? await publicReviews(l.id, 10) : [];
   if (!l) notFound();
 
   return (
@@ -48,7 +50,7 @@ export default async function LawyerProfile({ params }: Props) {
 
           <dl className="grid grid-cols-2 gap-px grid-lines sm:grid-cols-4">
             {[
-              ["Rating", `★ ${l.rating.toFixed(1)}`],
+              ["Rating", l.reviews > 0 ? `★ ${l.rating.toFixed(1)}` : "New"],
               ["Reviews", String(l.reviews)],
               ["Cases handled", String(l.casesHandled)],
               ["Responds", l.responseTime],
@@ -81,18 +83,21 @@ export default async function LawyerProfile({ params }: Props) {
 
           <div>
             <h2 className="eyebrow">Recent client reviews</h2>
-            <div className="mt-4 divide-y divide-white/10 border-y border-white/15">
-              {[
-                ["Clear advice from day one and the fee was exactly what was listed.", "R. S."],
-                ["Responsive and honest about my options. Would recommend.", "P. K."],
-                ["Handled everything through the platform, very easy.", "A. M."],
-              ].map(([t, a]) => (
-                <blockquote key={a} className="py-4">
-                  <p className="text-sm">“{t}”</p>
-                  <footer className="mt-1 text-xs text-white/50">★★★★★ · {a}</footer>
-                </blockquote>
-              ))}
-            </div>
+            {reviews.length === 0 ? (
+              <p className="mt-4 text-sm text-white/50">No reviews yet. Clients review lawyers after working with them through GetMeBail.</p>
+            ) : (
+              <div className="mt-4 divide-y divide-white/10 border-y border-white/15">
+                {reviews.map((r) => (
+                  <blockquote key={r.id} className="py-4">
+                    {r.comment && <p className="text-sm">“{r.comment}”</p>}
+                    <footer className="mt-1 text-xs text-white/50">
+                      {"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)} · {r.clientName} ·{" "}
+                      {new Date(r.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                    </footer>
+                  </blockquote>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

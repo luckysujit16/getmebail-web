@@ -9,6 +9,7 @@ export default async function Dashboard() {
   const cards: [string, string, string, string][] = [
     ["Case requests", String(e.total), `${e.fresh} paid and waiting for a call`, "/admin/enquiries/?status=new"],
     ["Consultation fees collected", formatMoney(e.fees), "From paid case requests", "/admin/enquiries/"],
+    ["Lawyer list fees collected", formatMoney(e.listFees), `From ${e.listPaid} unlocked lawyer list${e.listPaid === 1 ? "" : "s"}`, "/admin/enquiries/"],
     ["Lawyers", String(s.lawyers.total), `${s.lawyers.active} active · ${s.lawyers.pending} pending · ${s.lawyers.suspended} suspended`, "/admin/lawyers/"],
     ["Clients", String(s.clients), `${s.clients - s.clientsSuspended} active · ${s.clientsSuspended} suspended`, "/admin/clients/"],
     ["Cases", String(s.cases), "All booked cases", "/admin/cases/"],

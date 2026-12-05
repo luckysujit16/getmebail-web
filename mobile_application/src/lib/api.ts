@@ -220,6 +220,14 @@ export type Enquiry = {
   callTime: CallTime | null;
   fee: number;
   paymentStatus: "unpaid" | "paid";
+  /** Set by our team after the call. null until then. */
+  budget: number | null;
+  budgetRange: number | null;
+  budgetMin: number | null;
+  budgetMax: number | null;
+  /** Fee to see the matching lawyers. */
+  listFee: number | null;
+  listPaymentStatus: "unpaid" | "paid";
   status: EnquiryStatus;
   createdAt: string;
 };
@@ -259,5 +267,40 @@ export function usePayEnquiry() {
   return useMutation({
     mutationFn: async (id: number) => (await api.post<Enquiry>(`/enquiries/${id}/pay/`)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["enquiries"] }),
+  });
+}
+
+/** Pays the fee that unlocks the matching lawyers for a request (simulated until Razorpay is added). */
+export function useUnlockLawyers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => (await api.post<Enquiry>(`/enquiries/${id}/unlock/`)).data,
+    onSuccess: (_, id) => {
+      qc.invalidateQueries({ queryKey: ["enquiries"] });
+      qc.invalidateQueries({ queryKey: ["matches", id] });
+    },
+  });
+}
+
+/** Up to 5 lawyers in the request's area of law and budget range, best ranked first. Only after the list fee is paid. */
+/** The client's own review of a lawyer for a request. Hidden means our team hid it, so it doesn't count. */
+export type MyReview = { stars: number; comment: string; status: "visible" | "hidden" };
+export type MatchedLawyer = Lawyer & { phone: string; myReview: MyReview | null };
+
+export function useMatchedLawyers(id: number) {
+  return useQuery({
+    queryKey: ["matches", id],
+    queryFn: async () => (await api.get<{ enquiry: Enquiry; lawyers: MatchedLawyer[] }>(`/enquiries/${id}/lawyers/`)).data,
+    enabled: id > 0,
+  });
+}
+
+/** Rate a lawyer you unlocked for a request (1 to 5 stars, optional comment). Sending again changes your review. */
+export function useSaveReview(enquiryId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { lawyerId: string; stars: number; comment: string }) =>
+      (await api.post<{ stars: number; comment: string; rating: number; reviews: number }>(`/enquiries/${enquiryId}/reviews/`, input)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["matches", enquiryId] }),
   });
 }

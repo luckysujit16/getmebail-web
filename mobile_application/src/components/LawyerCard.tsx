@@ -24,7 +24,7 @@ export function LawyerCard({ lawyer }: { lawyer: Lawyer }) {
         </View>
         <Text style={styles.areas}>{lawyer.practiceAreas.join(" · ")}</Text>
         <View style={styles.stats}>
-          <Text style={styles.stat}>★ {lawyer.rating.toFixed(1)} ({lawyer.reviews})</Text>
+          <Text style={styles.stat}>{lawyer.reviews > 0 ? `★ ${lawyer.rating.toFixed(1)} (${lawyer.reviews})` : "New · no reviews yet"}</Text>
           <Text style={styles.stat}>{lawyer.experience} yrs</Text>
           <Text style={styles.fee}>{formatMoney(lawyer.fee)}</Text>
         </View>

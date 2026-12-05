@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Logo from "@/components/Logo";
 import { adminConfigured, isAdmin } from "@/lib/adminAuth";
-import { Suspense } from "react";
 import { login } from "../actions";
-import Toaster from "../Toaster";
 
 export const metadata: Metadata = { title: "Admin sign in", robots: { index: false, follow: false } };
 
@@ -34,9 +32,6 @@ export default async function AdminLogin() {
         </div>
         <button className="btn-primary w-full">Sign in</button>
       </form>
-      <Suspense fallback={null}>
-        <Toaster />
-      </Suspense>
     </main>
   );
 }

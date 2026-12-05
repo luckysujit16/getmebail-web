@@ -35,7 +35,7 @@ export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
         <Field label="Full name" name="name" defaultValue={l.name} required />
         <Field label="Title" name="title" defaultValue={l.title} required hint="e.g. Criminal Lawyer, Senior Advocate" />
         <Field label="City" name="city" defaultValue={l.city} required />
-        <Field label="Mobile number" name="phone" defaultValue={l.phone} />
+        <Field label="Mobile number (required)" name="phone" defaultValue={l.phone} hint="Shared with a client only after they pay the lawyer list fee." />
         <Field label="Email" name="email" type="email" defaultValue={l.email} />
         <Field label="Education" name="education" defaultValue={l.education} />
         <Field label="Languages" name="languages" defaultValue={l.languages.join(", ")} hint="Comma separated" />
@@ -71,8 +71,16 @@ export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
           hint={`${MIN_COMMISSION}% minimum, up to ${MAX_COMMISSION}%. Higher ranks the lawyer higher.`}
         />
         <Field label="Experience (years)" name="experience" type="number" min={0} defaultValue={l.experience} />
-        <Field label="Rating (0 to 5)" name="rating" type="number" min={0} max={5} step="0.1" defaultValue={l.rating} />
-        <Field label="Reviews" name="reviews" type="number" min={0} defaultValue={l.reviews} />
+        <div>
+          <p className="label">Rating from client reviews</p>
+          <p className="input flex items-center !cursor-default text-white/80">
+            {l.reviews > 0 ? `★ ${l.rating.toFixed(1)} from ${l.reviews} review${l.reviews === 1 ? "" : "s"}` : "No reviews yet"}
+          </p>
+          <p className="mt-1 text-xs text-white/40">
+            Calculated from client reviews, can&apos;t be edited.{" "}
+            {l.id && <a className="underline" href={`/admin/reviews/?lawyer=${encodeURIComponent(l.id)}`}>See reviews</a>}
+          </p>
+        </div>
         <Field label="Cases handled" name="casesHandled" type="number" min={0} defaultValue={l.casesHandled} />
         <div>
           <label className="label" htmlFor="status">Status</label>

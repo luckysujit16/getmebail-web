@@ -31,7 +31,7 @@ export default function LawyerProfile() {
   const facts: [string, string][] = [
     ["Experience", `${lawyer.experience} years`],
     ["Cases handled", String(lawyer.casesHandled)],
-    ["Rating", `★ ${lawyer.rating.toFixed(1)} (${lawyer.reviews} reviews)`],
+    ["Rating", lawyer.reviews > 0 ? `★ ${lawyer.rating.toFixed(1)} (${lawyer.reviews} review${lawyer.reviews === 1 ? "" : "s"})` : "No reviews yet"],
     ["Responds", lawyer.responseTime],
     ["Languages", lawyer.languages.join(", ")],
     ["Education", lawyer.education],

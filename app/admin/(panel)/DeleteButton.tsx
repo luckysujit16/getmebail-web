@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal, useFormStatus } from "react-dom";
+import { createPortal } from "react-dom";
+import type { ActionResult } from "@/lib/actionResult";
+import ActionForm, { SubmitButton } from "../_state/ActionForm";
 
-type Props = { action: (form: FormData) => void; fields: Record<string, string>; title: string; message: string };
+type Props = { action: (form: FormData) => Promise<ActionResult>; fields: Record<string, string>; title: string; message: string };
 
 /** "Delete" button that opens a confirmation dialog in the site's black-and-white style before submitting. */
 export default function DeleteButton({ action, fields, title, message }: Props) {
@@ -31,15 +33,15 @@ export default function DeleteButton({ action, fields, title, message }: Props) 
             <p className="eyebrow">Confirm delete</p>
             <h2 className="mt-2 font-display text-2xl font-bold">{title}</h2>
             <p className="mt-2 text-sm text-white/60">{message}</p>
-            <form action={action} className="mt-6 flex justify-end gap-3">
+            <ActionForm action={action} onDone={(r) => r.ok && setOpen(false)} className="mt-6 flex justify-end gap-3">
               {Object.entries(fields).map(([k, v]) => (
                 <input key={k} type="hidden" name={k} value={v} />
               ))}
               <button type="button" onClick={() => setOpen(false)} className="btn-outline" autoFocus>
                 Cancel
               </button>
-              <ConfirmButton />
-            </form>
+              <SubmitButton className="btn-primary" savingLabel="Deleting…">Delete</SubmitButton>
+            </ActionForm>
           </div>
         </div>,
           // Rendered at the end of <body> so the table's scroll box can't clip it.
@@ -49,11 +51,3 @@ export default function DeleteButton({ action, fields, title, message }: Props) 
   );
 }
 
-function ConfirmButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button disabled={pending} className="btn-primary disabled:opacity-50">
-      {pending ? "Deleting…" : "Delete"}
-    </button>
-  );
-}
