@@ -2,14 +2,12 @@ import type { Metadata } from "next";
 import PhoneMockup from "@/components/PhoneMockup";
 import StoreButtons from "@/components/StoreButtons";
 import Particles from "@/components/Particles";
-import RequestedLawyer from "./RequestedLawyer";
 import { MIN_COMMISSION } from "@/lib/commission";
-import { getLawyerById } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Get the app" };
 
 const CLIENT = [
-  ["Request a lawyer", "Describe your case and send it to the lawyer you choose."],
+  ["Tell us about your case", "Describe your case. Our team calls you and assigns a verified lawyer in your city."],
   ["Pay once, securely", "Pay the one-time case fee. It is held until your lawyer accepts."],
   ["Track your case", "Messages, documents and status updates in one place."],
 ];
@@ -19,9 +17,7 @@ const LAWYER = [
   ["Accept paid cases", "Every request is already paid. Get payouts to your bank account."],
 ];
 
-export default async function GetTheApp({ searchParams }: { searchParams: Promise<{ lawyer?: string }> }) {
-  const { lawyer: lawyerId } = await searchParams;
-  const lawyer = lawyerId ? await getLawyerById(lawyerId) : undefined;
+export default function GetTheApp() {
   return (
     <>
       <section className="relative -mt-16 overflow-hidden pt-16">
@@ -40,7 +36,6 @@ export default async function GetTheApp({ searchParams }: { searchParams: Promis
               Accounts, case requests, payments and payouts all live in the GetMeBail app. Clients and lawyers sign in
               there, so the website stays simple and nobody needs a password here.
             </p>
-            <RequestedLawyer lawyer={lawyer} />
             <StoreButtons className="mt-10" />
           </div>
           <PhoneMockup />

@@ -7,7 +7,6 @@ import Logo from "./Logo";
 
 const NAV = [
   { href: "/how-it-works/", label: "How it works" },
-  { href: "/lawyers/", label: "Find a lawyer" },
   { href: "/pricing/", label: "Pricing" },
   { href: "/for-lawyers/", label: "For lawyers" },
 ];

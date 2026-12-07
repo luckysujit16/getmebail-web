@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionResult";
-import { deleteEnquiry, ENQUIRY_STATUSES, setEnquiryBudget, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
+import { assignLawyer, deleteEnquiry, ENQUIRY_STATUSES, setEnquiryBudget, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
 import { REVIEW_STATUSES, setReviewStatus, type ReviewStatus } from "@/lib/reviews";
-import { MAX_FEE_SETTING, setConsultationFee, setLawyerListFee } from "@/lib/settings";
+import { MAX_FEE_SETTING, setConsultationFee } from "@/lib/settings";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/adminAuth";
 import {
   CASE_STATUSES,
@@ -200,7 +200,7 @@ export async function changeEnquiryStatus(form: FormData): Promise<ActionResult>
       await setEnquiryStatus(id, status as EnquiryStatus);
     } catch (e) {
       console.error(e);
-      fail("Could not update the request. Check the server log.");
+      fail(e instanceof Error && e.message.startsWith("Use Assign") ? e.message : "Could not update the request. Check the server log.");
     }
     revalidatePath("/admin", "layout");
     return `Request #${id} is now ${status.replace("_", " ")}.`;
@@ -216,11 +216,9 @@ export async function saveSettings(form: FormData): Promise<ActionResult> {
       return raw !== "" && Number.isInteger(n) && n >= 0 && n <= MAX_FEE_SETTING ? n : null;
     };
     const fee = read("consultationFee");
-    const listFee = read("lawyerListFee");
-    if (fee === null || listFee === null) fail(`Fees must be whole numbers of rupees between 0 and ${MAX_FEE_SETTING}.`);
+    if (fee === null) fail(`The fee must be a whole number of rupees between 0 and ${MAX_FEE_SETTING}.`);
     try {
       await setConsultationFee(fee!);
-      await setLawyerListFee(listFee!);
     } catch (e) {
       console.error(e);
       fail("Could not save settings. Check the server log.");
@@ -247,7 +245,7 @@ export async function saveEnquiryBudget(form: FormData): Promise<ActionResult> {
     }
     const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
     revalidatePath("/admin", "layout");
-    return `Request #${id}: lawyers between ${inr(budget - range)} and ${inr(budget + range)}.`;
+    return `Request #${id}: budget ${inr(budget - range)} to ${inr(budget + range)} saved.`;
   });
 }
 
@@ -283,5 +281,25 @@ export async function changeReviewStatus(form: FormData): Promise<ActionResult> 
     refreshPublic();
     revalidatePath("/admin", "layout");
     return status === "hidden" ? `Review hidden. ${lawyerName}'s rating is updated.` : `Review shown again. ${lawyerName}'s rating is updated.`;
+  });
+}
+
+/** Assign a lawyer to a case request. The client sees "Lawyer assigned" in the app and pays the aggregator fee to see who. */
+export async function assignLawyerToEnquiry(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const id = Number(str(form, "id"));
+    const lawyerId = str(form, "lawyerId");
+    if (!id || !lawyerId) fail("Pick a lawyer.");
+    let result = { lawyerName: "", aggregatorFee: 0 };
+    try {
+      result = await assignLawyer(id, lawyerId);
+    } catch (e) {
+      console.error(e);
+      fail(e instanceof Error ? e.message : "Could not assign the lawyer. Check the server log.");
+    }
+    revalidatePath("/admin", "layout");
+    const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+    return `${result.lawyerName} assigned to request #${id}. Client pays ${inr(result.aggregatorFee)} (personally) or ${inr(result.aggregatorFee * 2)} (through GetMeBail).`;
   });
 }

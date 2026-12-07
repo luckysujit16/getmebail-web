@@ -35,7 +35,7 @@ export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
         <Field label="Full name" name="name" defaultValue={l.name} required />
         <Field label="Title" name="title" defaultValue={l.title} required hint="e.g. Criminal Lawyer, Senior Advocate" />
         <Field label="City" name="city" defaultValue={l.city} required />
-        <Field label="Mobile number (required)" name="phone" defaultValue={l.phone} hint="Shared with a client only after they pay the lawyer list fee." />
+        <Field label="Mobile number (required)" name="phone" defaultValue={l.phone} hint="Shared with a client only after they pay the aggregator fee for this lawyer." />
         <Field label="Email" name="email" type="email" defaultValue={l.email} />
         <Field label="Education" name="education" defaultValue={l.education} />
         <Field label="Languages" name="languages" defaultValue={l.languages.join(", ")} hint="Comma separated" />

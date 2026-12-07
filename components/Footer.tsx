@@ -20,7 +20,6 @@ export default function Footer() {
         <div>
           <p className="eyebrow">Clients</p>
           <ul className="mt-4 space-y-2 text-sm text-white/70">
-            <li><Link href="/lawyers/" className="hover:text-white">Find a lawyer</Link></li>
             <li><Link href="/get-the-app/" className="hover:text-white">Get the app</Link></li>
             <li><Link href="/how-it-works/" className="hover:text-white">How it works</Link></li>
           </ul>

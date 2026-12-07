@@ -210,6 +210,21 @@ export const CALL_TIMES = {
 export type CallTime = keyof typeof CALL_TIMES;
 
 export type EnquiryStatus = "new" | "contacted" | "lawyer_assigned" | "closed";
+
+/** How the client goes ahead once a lawyer is assigned. GetMeBail handling costs 2x the aggregator fee, personal 1x. */
+export const HANDLING = {
+  getmebail: {
+    title: "Complete my case through GetMeBail",
+    body: "We stay with you from start to end: the lawyer, updates and payments all go through GetMeBail.",
+    multiplier: 2,
+  },
+  personal: {
+    title: "I'll handle it personally",
+    body: "You get the lawyer's details and deal with them directly.",
+    multiplier: 1,
+  },
+} as const;
+export type Handling = keyof typeof HANDLING;
 export type Enquiry = {
   id: number;
   practiceArea: string;
@@ -225,9 +240,13 @@ export type Enquiry = {
   budgetRange: number | null;
   budgetMin: number | null;
   budgetMax: number | null;
-  /** Fee to see the matching lawyers. */
-  listFee: number | null;
-  listPaymentStatus: "unpaid" | "paid";
+  /** True once our team has assigned a lawyer. Who it is stays hidden until the aggregator fee is paid. */
+  lawyerAssigned: boolean;
+  /** 1x aggregator fee for the assigned lawyer. Personally = 1x, through GetMeBail = 2x. */
+  aggregatorFee: number | null;
+  handling: Handling | null;
+  aggregatorPaid: number | null;
+  aggregatorPaymentStatus: "unpaid" | "paid";
   status: EnquiryStatus;
   createdAt: string;
 };
@@ -270,37 +289,40 @@ export function usePayEnquiry() {
   });
 }
 
-/** Pays the fee that unlocks the matching lawyers for a request (simulated until Razorpay is added). */
-export function useUnlockLawyers() {
+/**
+ * Pays the aggregator fee to see the lawyer our team assigned: 2x through GetMeBail, 1x personally.
+ * Simulated until Razorpay is added.
+ */
+export function usePayAggregator(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: number) => (await api.post<Enquiry>(`/enquiries/${id}/unlock/`)).data,
-    onSuccess: (_, id) => {
+    mutationFn: async (handling: Handling) => (await api.post<Enquiry>(`/enquiries/${id}/pay-aggregator/`, { handling })).data,
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["enquiries"] });
-      qc.invalidateQueries({ queryKey: ["matches", id] });
+      qc.invalidateQueries({ queryKey: ["assigned", id] });
     },
   });
 }
 
-/** Up to 5 lawyers in the request's area of law and budget range, best ranked first. Only after the list fee is paid. */
 /** The client's own review of a lawyer for a request. Hidden means our team hid it, so it doesn't count. */
 export type MyReview = { stars: number; comment: string; status: "visible" | "hidden" };
-export type MatchedLawyer = Lawyer & { phone: string; myReview: MyReview | null };
+export type AssignedLawyer = Lawyer & { phone: string; myReview: MyReview | null };
 
-export function useMatchedLawyers(id: number) {
+/** The assigned lawyer with their mobile number. Only works once the aggregator fee is paid. */
+export function useAssignedLawyer(id: number, enabled: boolean) {
   return useQuery({
-    queryKey: ["matches", id],
-    queryFn: async () => (await api.get<{ enquiry: Enquiry; lawyers: MatchedLawyer[] }>(`/enquiries/${id}/lawyers/`)).data,
-    enabled: id > 0,
+    queryKey: ["assigned", id],
+    queryFn: async () => (await api.get<{ enquiry: Enquiry; lawyer: AssignedLawyer | null }>(`/enquiries/${id}/lawyer/`)).data,
+    enabled: enabled && id > 0,
   });
 }
 
-/** Rate a lawyer you unlocked for a request (1 to 5 stars, optional comment). Sending again changes your review. */
+/** Rate the lawyer assigned to a request (1 to 5 stars, optional comment). Sending again changes your review. */
 export function useSaveReview(enquiryId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { lawyerId: string; stars: number; comment: string }) =>
       (await api.post<{ stars: number; comment: string; rating: number; reviews: number }>(`/enquiries/${enquiryId}/reviews/`, input)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["matches", enquiryId] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["assigned", enquiryId] }),
   });
 }

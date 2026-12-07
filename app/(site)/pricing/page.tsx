@@ -97,7 +97,7 @@ export default function Pricing() {
         </div>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link href="/for-lawyers/" className="btn-primary">Join as a lawyer</Link>
-          <Link href="/lawyers/" className="btn-outline">Find a lawyer</Link>
+          <Link href="/get-the-app/" className="btn-outline">Get the app</Link>
         </div>
       </section>
     </>

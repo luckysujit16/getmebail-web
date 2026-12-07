@@ -150,9 +150,13 @@ CREATE TABLE IF NOT EXISTS enquiries (
   paid_at       DATETIME NULL,
   budget        INT UNSIGNED NULL,                          -- client's budget, entered by the admin after the call
   budget_range  INT UNSIGNED NULL,                          -- ± allowed around the budget
-  list_fee      INT UNSIGNED NULL,                          -- fee to see the matching lawyers (frozen when the budget is set)
-  list_payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
-  list_paid_at  DATETIME NULL,
+  lawyer_id     VARCHAR(64)  NULL,                          -- lawyer assigned by the admin
+  assigned_at   DATETIME NULL,
+  aggregator_fee INT UNSIGNED NULL,                         -- 1x: lawyer's case fee x their aggregator service charge %, frozen at assignment
+  handling      ENUM('getmebail','personal') NULL,          -- client's choice: GetMeBail handles the case (2x) or personally (1x)
+  aggregator_paid INT UNSIGNED NULL,                        -- what the client paid (1x or 2x)
+  aggregator_payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+  aggregator_paid_at DATETIME NULL,
   status        ENUM('new','contacted','lawyer_assigned','closed') NOT NULL DEFAULT 'new',
   created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_enquiries_client (client_id),
@@ -165,9 +169,9 @@ CREATE TABLE IF NOT EXISTS settings (
   value       VARCHAR(255) NOT NULL,
   updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
-INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499'), ('lawyer_list_fee', '1000');
+INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499');
 
--- Lawyers a client was shown for a case request (after paying the lawyer list fee). Only these can be reviewed.
+-- The lawyer a client unlocked for a case request (after paying the aggregator fee). Only these can be reviewed.
 CREATE TABLE IF NOT EXISTS enquiry_lawyers (
   enquiry_id  INT UNSIGNED NOT NULL,
   lawyer_id   VARCHAR(64)  NOT NULL,

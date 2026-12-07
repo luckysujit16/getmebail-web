@@ -15,11 +15,13 @@ import {
 } from "@/lib/commission";
 import { PRACTICE_AREAS, type Lawyer } from "@/lib/lawyers";
 
+export type Peer = Pick<Lawyer, "city" | "practiceAreas" | "commission" | "rating" | "experience">;
+
 /** Lets a lawyer see how their aggregator service charge choice affects payout and ranking. No account needed. */
-/** Clients see at most this many lawyers per request (the same cap the app uses). */
+/** The simulator highlights the top 5: the first lawyers our team sees when assigning a case. */
 const SHOWN_PER_REQUEST = 5;
 
-export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) {
+export default function CommissionSimulator({ lawyers }: { lawyers: Peer[] }) {
   const cities = useMemo(() => [...new Set(lawyers.map((l) => l.city))].sort(), [lawyers]);
   const [city, setCity] = useState<string>(() => (cities.includes("Pune") ? "Pune" : cities[0] ?? ""));
   const [area, setArea] = useState<string>("Family Law");
@@ -34,9 +36,9 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
 
   const ranking = useMemo(() => {
     // Clients are matched with lawyers in their own city, so you only compete with lawyers there.
-    const peers = lawyers.filter((l) => l.city === city && l.practiceAreas.includes(area)).map((l) => ({
-      id: l.id,
-      name: l.name,
+    const peers = lawyers.filter((l) => l.city === city && l.practiceAreas.includes(area)).map((l, i) => ({
+      id: String(i),
+      name: "Another lawyer",
       commission: l.commission,
       rating: l.rating,
       experience: l.experience,
@@ -141,8 +143,8 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
         </p>
         <p className={`mt-2 text-sm ${inTop ? "text-white" : "text-white/60"}`}>
           {inTop
-            ? `You're in the top ${SHOWN_PER_REQUEST}: you'd be shown to clients here whose budget fits your fee.`
-            : `Clients see the top ${SHOWN_PER_REQUEST} lawyers whose fee fits their budget. Raise your aggregator service charge to move up.`}
+            ? `You're in the top ${SHOWN_PER_REQUEST}: our team sees you among the first lawyers when assigning a case here whose budget fits your fee.`
+            : `Our team picks lawyers from a list sorted by ranking score. Raise your aggregator service charge to move up.`}
         </p>
         <ol className="mt-5 space-y-1">
           {rows.map((r, i) => (
@@ -165,7 +167,7 @@ export default function CommissionSimulator({ lawyers }: { lawyers: Lawyer[] }) 
             </li>
             {r.rank === SHOWN_PER_REQUEST && ranking.length > SHOWN_PER_REQUEST && (
               <li aria-hidden className="mt-2 border-t border-dashed border-white/20 pt-2 font-mono text-[10px] uppercase tracking-widest text-white/40">
-                Shown to clients above this line
+                Top 5 on our team’s list
               </li>
             )}
             </Fragment>

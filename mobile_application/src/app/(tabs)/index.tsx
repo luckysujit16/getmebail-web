@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { CaseRequestForm } from "@/components/CaseRequestForm";
 import { QueryState } from "@/components/QueryState";
 import { C, R, S } from "@/constants/theme";
-import { CALL_TIMES, ENQUIRY_STATUS_LABEL, errorMessage, useEnquiries, usePayEnquiry, useUnlockLawyers, type Enquiry } from "@/lib/api";
+import { CALL_TIMES, ENQUIRY_STATUS_LABEL, errorMessage, HANDLING, useEnquiries, usePayEnquiry, type Enquiry } from "@/lib/api";
 import { formatMoney } from "@/lib/serviceCharge";
 import { useSession } from "@/lib/session";
 
@@ -21,22 +21,23 @@ export default function Home() {
   const [justSent, setJustSent] = useState<Enquiry | null>(null);
   const pay = usePayEnquiry();
   const [payError, setPayError] = useState<string | null>(null);
-  const unlock = useUnlockLawyers();
-  const [unlockError, setUnlockError] = useState<string | null>(null);
-  const openMatches = (id: number) => router.push({ pathname: "/matches/[id]", params: { id: String(id) } });
+  const openLawyer = (id: number) => router.push({ pathname: "/matches/[id]", params: { id: String(id) } });
 
   if (enquiries.isLoading || (enquiries.error && !enquiries.data)) {
     return <QueryState loading={enquiries.isLoading} error={enquiries.error} onRetry={() => enquiries.refetch()} />;
   }
 
-  const list = enquiries.data ?? [];
-  const showForm = mode === "form" || (mode === "auto" && list.length === 0);
+  const all = enquiries.data ?? [];
+  // Once our team assigns a lawyer, the request moves to the My Cases tab.
+  const list = all.filter((e) => !e.lawyerAssigned);
+  const movedCount = all.length - list.length;
+  const showForm = mode === "form" || (mode === "auto" && all.length === 0);
 
   if (showForm) {
     return (
       <CaseRequestForm
-        onCancel={list.length ? () => setMode("list") : undefined}
-        previousCount={list.length}
+        onCancel={all.length ? () => setMode("list") : undefined}
+        previousCount={all.length}
         onDone={(e) => {
           setJustSent(e.paymentStatus === "paid" ? e : null);
           setMode("list");
@@ -64,11 +65,20 @@ export default function Home() {
         <View>
           <Text style={styles.eyebrow}>WELCOME{client?.name ? `, ${client.name.split(" ")[0].toUpperCase()}` : ""}</Text>
           <Text style={styles.h1}>Your case requests</Text>
-          <Text style={styles.body}>All your requests, newest first.</Text>
+          <Text style={styles.body}>Requests waiting for a lawyer, newest first.</Text>
         </View>
       )}
 
       {justSent && <Text style={[styles.h2, { marginTop: S.sm }]}>All your requests</Text>}
+      {movedCount > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.h2}>
+            {movedCount === 1 ? "1 request has" : `${movedCount} requests have`} a lawyer assigned
+          </Text>
+          <Text style={styles.body}>{list.length ? "You'll find them in My Cases." : "No other open requests. You'll find your lawyer in My Cases."}</Text>
+          <Button title="Go to My Cases" variant="outline" onPress={() => router.push("/cases")} />
+        </View>
+      )}
       {list.map((e) => (
         <View key={e.id} style={styles.card}>
           <View style={styles.row}>
@@ -104,28 +114,27 @@ export default function Home() {
               {payError && pay.variables === e.id ? <Text style={styles.error}>{payError}</Text> : null}
             </View>
           )}
-          {e.paymentStatus === "paid" && e.budget != null && (
+          {e.paymentStatus === "paid" && e.status === "contacted" && !e.lawyerAssigned && (
+            <Text style={[styles.sub, { marginTop: S.sm }]}>Our team is choosing the right lawyer for your case.</Text>
+          )}
+          {e.paymentStatus === "paid" && e.lawyerAssigned && (
             <View style={styles.matchBox}>
-              <Text style={styles.matchTitle}>Lawyers for your budget</Text>
-              <Text style={styles.sub}>
-                In {e.city}, {formatMoney(e.budgetMin ?? 0)} – {formatMoney(e.budgetMax ?? 0)}, best ranked first (up to 5)
-              </Text>
-              {e.listPaymentStatus === "paid" ? (
-                <Button title="See your lawyers" onPress={() => openMatches(e.id)} />
+              {e.aggregatorPaymentStatus === "paid" ? (
+                <>
+                  <Text style={styles.matchTitle}>Your lawyer is ready</Text>
+                  {e.handling ? <Text style={styles.sub}>{HANDLING[e.handling].title}</Text> : null}
+                  <Button title="See your lawyer" onPress={() => openLawyer(e.id)} />
+                </>
               ) : (
                 <>
-                  <Button
-                    title={unlock.isPending && unlock.variables === e.id ? "Please wait…" : `Pay ${formatMoney(e.listFee ?? 0)} to see lawyers`}
-                    disabled={unlock.isPending}
-                    onPress={() => {
-                      setUnlockError(null);
-                      unlock.mutate(e.id, { onSuccess: () => openMatches(e.id), onError: (err) => setUnlockError(errorMessage(err)) });
-                    }}
-                  />
-                  <Text style={styles.small}>Test mode: no money is charged yet.</Text>
+                  <Text style={styles.matchTitle}>We've assigned a lawyer to your case</Text>
+                  <Text style={styles.sub}>
+                    Choose how you want to go ahead and pay the aggregator fee (from {formatMoney(e.aggregatorFee ?? 0)}) to see your lawyer's
+                    name and mobile number.
+                  </Text>
+                  <Button title="See your lawyer" onPress={() => openLawyer(e.id)} />
                 </>
               )}
-              {unlockError && unlock.variables === e.id ? <Text style={styles.error}>{unlockError}</Text> : null}
             </View>
           )}
         </View>

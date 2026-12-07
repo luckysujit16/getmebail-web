@@ -1,6 +1,5 @@
 import Link from "next/link";
 import HeroVisual from "@/components/HeroVisual";
-import LawyerCard from "@/components/LawyerCard";
 import Particles from "@/components/Particles";
 import AppCTA from "@/components/AppCTA";
 import { getLawyers } from "@/lib/api";
@@ -10,8 +9,7 @@ import { MIN_COMMISSION, formatMoney, splitFee } from "@/lib/commission";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const lawyers = await getLawyers(); // already ranked by the API
-  const top = lawyers.slice(0, 3);
+  const lawyers = await getLawyers();
   const example = splitFee(20000, MIN_COMMISSION);
 
   return (
@@ -45,7 +43,7 @@ export default async function Home() {
             </div>
             <div className="mt-10 flex flex-wrap gap-3">
               <Link href="/get-the-app/" className="btn-primary">Get the app →</Link>
-              <Link href="/lawyers/" className="btn-outline">Browse lawyers</Link>
+              <Link href="/how-it-works/" className="btn-outline">How it works</Link>
             </div>
           </div>
           <HeroVisual />
@@ -95,7 +93,7 @@ export default async function Home() {
         <ol className="mt-12 grid gap-5 md:grid-cols-3">
           {[
             ["01", "Describe your case", "Tell us what happened and which area of law it falls under. It takes two minutes."],
-            ["02", "Choose a lawyer", "Compare verified lawyers by rating, experience and fixed case fee. Pick the one you trust."],
+            ["02", "We assign a lawyer", "Our team calls you, understands your case and budget, and assigns a verified, well-reviewed lawyer in your city."],
             ["03", "Pay once, get started", "Pay the case fee to GetMeBail. Your lawyer accepts and gets paid through us."],
           ].map(([n, t, d]) => (
             <li key={n} className="card card-glow p-8">
@@ -117,7 +115,7 @@ export default async function Home() {
               <h2 className="mt-4 font-display text-4xl font-bold">Where every rupee goes</h2>
               <p className="mt-4 text-white/60">
                 Aggregator service charge starts at {MIN_COMMISSION}%. Lawyers can choose to share more and get placed higher, so
-                clients see the most committed lawyers first.
+                they are placed higher on our team’s list when cases are assigned.
               </p>
               <Link href="/pricing/" className="btn-outline mt-8">Open the calculator →</Link>
             </div>
@@ -139,31 +137,15 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 04 Top lawyers */}
+      {/* 04 Practice areas */}
       <section className="container-x reveal pb-24">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <SectionLabel n="04" label="Top ranked" />
-            <h2 className="mt-4 font-display text-4xl font-bold sm:text-5xl">Featured this week</h2>
-          </div>
-          <Link href="/lawyers/" className="btn-outline">See all lawyers</Link>
-        </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {top.map((l, i) => (
-            <LawyerCard key={l.id} lawyer={l} rank={i + 1} />
-          ))}
-        </div>
-      </section>
-
-      {/* 05 Practice areas */}
-      <section className="container-x reveal pb-24">
-        <SectionLabel n="05" label="Practice areas" />
+        <SectionLabel n="04" label="Practice areas" />
         <h2 className="mt-4 font-display text-4xl font-bold sm:text-5xl">Whatever the matter, we have a lawyer for it.</h2>
         <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {PRACTICE_AREAS.map((a) => (
             <Link
               key={a}
-              href={`/lawyers/?area=${encodeURIComponent(a)}`}
+              href="/get-the-app/"
               className="card card-glow group flex items-center justify-between p-5 text-sm font-medium"
             >
               {a}
@@ -183,7 +165,7 @@ export default async function Home() {
               <li key={t} className="flex gap-3"><span className="text-white">◆</span>{t}</li>
             ))}
           </ul>
-          <Link href="/lawyers/" className="btn-primary mt-8">Browse lawyers</Link>
+          <Link href="/get-the-app/" className="btn-primary mt-8">Get the app</Link>
         </div>
         <div className="glass-strong p-10">
           <p className="eyebrow">For lawyers</p>

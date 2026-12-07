@@ -8,7 +8,7 @@ import { splitFee } from "./commission";
 const json = (v: unknown): string[] => (typeof v === "string" ? JSON.parse(v) : ((v as string[]) ?? []));
 
 /** DB row -> website Lawyer. `commission` holds the aggregator service charge percent. */
-function toLawyer(r: RowDataPacket): Lawyer {
+export function toLawyer(r: RowDataPacket): Lawyer {
   return {
     id: r.id,
     name: r.name,

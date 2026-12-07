@@ -1,25 +1,56 @@
 import { router } from "expo-router";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { CaseSteps } from "@/components/CaseSteps";
 import { QueryState } from "@/components/QueryState";
 import { C, R, S } from "@/constants/theme";
-import { STATUS_LABEL, stepsDone, useCases } from "@/lib/api";
+import {
+  HANDLING,
+  STATUS_LABEL,
+  stepsDone,
+  useAssignedLawyer,
+  useCases,
+  useEnquiries,
+  type Case,
+  type Enquiry,
+} from "@/lib/api";
 import { formatMoney } from "@/lib/serviceCharge";
+
+type Row = { kind: "assigned"; key: string; enquiry: Enquiry } | { kind: "case"; key: string; item: Case };
 
 export default function Cases() {
   const cases = useCases();
+  const enquiries = useEnquiries();
 
-  if (cases.isLoading || cases.error) {
-    return <QueryState loading={cases.isLoading} error={cases.error} onRetry={() => cases.refetch()} />;
+  const loading = cases.isLoading || enquiries.isLoading;
+  const error = (!cases.data && cases.error) || (!enquiries.data && enquiries.error);
+  if (loading || error) {
+    return (
+      <QueryState
+        loading={loading}
+        error={error || null}
+        onRetry={() => {
+          cases.refetch();
+          enquiries.refetch();
+        }}
+      />
+    );
   }
 
-  if (!cases.data?.length) {
+  // Requests our team has assigned a lawyer to show first, newest on top.
+  const rows: Row[] = [
+    ...(enquiries.data ?? [])
+      .filter((e) => e.lawyerAssigned)
+      .map((e) => ({ kind: "assigned" as const, key: `e${e.id}`, enquiry: e })),
+    ...(cases.data ?? []).map((c) => ({ kind: "case" as const, key: `c${c.id}`, item: c })),
+  ];
+
+  if (!rows.length) {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyTitle}>No cases yet</Text>
-        <Text style={styles.emptyBody}>Once a lawyer takes up your case, it will show up here.</Text>
+        <Text style={styles.emptyBody}>Once our team assigns a lawyer to your request, it will show up here.</Text>
         <Button title="Go to my requests" variant="outline" onPress={() => router.push("/")} />
       </View>
     );
@@ -27,28 +58,77 @@ export default function Cases() {
 
   return (
     <FlatList
-      data={cases.data}
-      keyExtractor={(c) => c.id}
+      data={rows}
+      keyExtractor={(r) => r.key}
       contentContainerStyle={{ padding: S.lg, gap: S.md }}
-      refreshing={cases.isRefetching}
-      onRefresh={() => cases.refetch()}
-      renderItem={({ item }) => (
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.id}>{item.id}</Text>
-            <Text style={styles.status}>{STATUS_LABEL[item.status]}</Text>
-          </View>
-          <Text style={styles.title}>{item.title}</Text>
+      refreshing={cases.isRefetching || enquiries.isRefetching}
+      onRefresh={() => {
+        cases.refetch();
+        enquiries.refetch();
+      }}
+      renderItem={({ item }) => (item.kind === "assigned" ? <AssignedCard e={item.enquiry} /> : <CaseCard item={item.item} />)}
+    />
+  );
+}
+
+function AssignedCard({ e }: { e: Enquiry }) {
+  const paid = e.aggregatorPaymentStatus === "paid";
+  const assigned = useAssignedLawyer(e.id, paid);
+  const lawyer = assigned.data?.lawyer;
+  const open = () => router.push({ pathname: "/matches/[id]", params: { id: String(e.id) } });
+
+  return (
+    <Pressable onPress={open} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+      <View style={styles.row}>
+        <Text style={styles.id}>REQUEST #{e.id}</Text>
+        <Text style={styles.status}>Lawyer assigned</Text>
+      </View>
+      <Text style={styles.title}>{e.practiceArea}</Text>
+      <Text style={styles.sub}>
+        {e.city}
+        {e.courtName ? ` · ${e.courtName}` : ""}
+      </Text>
+
+      {paid ? (
+        <View style={styles.box}>
+          <Text style={styles.boxLabel}>YOUR LAWYER</Text>
+          <Text style={styles.lawyer}>{lawyer?.name ?? (assigned.isLoading ? "Loading…" : "See details")}</Text>
+          {e.handling ? <Text style={styles.sub}>{HANDLING[e.handling].title}</Text> : null}
+          {lawyer?.phone ? (
+            <Pressable onPress={() => void Linking.openURL(`tel:${lawyer.phone}`)} style={styles.call}>
+              <Text style={styles.callText}>📞 Call {lawyer.phone}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.box}>
           <Text style={styles.sub}>
-            {item.lawyerName} · {formatMoney(item.fee)}
+            Pay the aggregator fee (from {formatMoney(e.aggregatorFee ?? 0)}) to see your lawyer's name and mobile number.
           </Text>
-          <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString("en-IN")}</Text>
-          <View style={{ marginTop: S.sm }}>
-            <CaseSteps done={stepsDone(item.status)} />
-          </View>
+          <Button title="See your lawyer" onPress={open} />
         </View>
       )}
-    />
+      <Text style={styles.date}>{new Date(e.createdAt).toLocaleDateString("en-IN")}</Text>
+    </Pressable>
+  );
+}
+
+function CaseCard({ item }: { item: Case }) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <Text style={styles.id}>{item.id}</Text>
+        <Text style={styles.status}>{STATUS_LABEL[item.status]}</Text>
+      </View>
+      <Text style={styles.title}>{item.title}</Text>
+      <Text style={styles.sub}>
+        {item.lawyerName} · {formatMoney(item.fee)}
+      </Text>
+      <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString("en-IN")}</Text>
+      <View style={{ marginTop: S.sm }}>
+        <CaseSteps done={stepsDone(item.status)} />
+      </View>
+    </View>
   );
 }
 
@@ -63,4 +143,9 @@ const styles = StyleSheet.create({
   title: { color: C.text, fontSize: 16, fontWeight: "700", marginTop: 4 },
   sub: { color: C.textDim, fontSize: 13 },
   date: { color: C.textFaint, fontSize: 12, marginTop: 4 },
+  box: { marginTop: S.sm, padding: S.md, borderRadius: R.md, borderWidth: 1, borderColor: C.cardBorder, gap: S.sm },
+  boxLabel: { color: C.textFaint, fontSize: 11, letterSpacing: 1.5 },
+  lawyer: { color: C.text, fontSize: 17, fontWeight: "700" },
+  call: { backgroundColor: C.accent, borderRadius: R.md, paddingVertical: 10, alignItems: "center" },
+  callText: { color: "#000", fontWeight: "700" },
 });

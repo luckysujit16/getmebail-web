@@ -5,9 +5,10 @@ import { pool } from "./db";
 import { PRACTICE_AREAS } from "./lawyers";
 import { paged } from "./adminData";
 import { ensureSchema } from "./schema";
-import { listLawyers } from "./data";
+import { listLawyers, toLawyer } from "./data";
 import type { Lawyer } from "./lawyers";
-import { getConsultationFee, getLawyerListFee } from "./settings";
+import { rankScore } from "./commission";
+import { getConsultationFee } from "./settings";
 import { myReviews, rememberShownLawyers, type MyReview } from "./reviews";
 
 export const ENQUIRY_AREAS = [...PRACTICE_AREAS, "Other"] as const;
@@ -33,6 +34,17 @@ export type CallTime = keyof typeof CALL_TIMES;
 export const ENQUIRY_STATUSES = ["new", "contacted", "lawyer_assigned", "closed"] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
 
+/**
+ * How the client wants to go ahead once a lawyer is assigned:
+ *  - getmebail: GetMeBail manages the case from start to end (pays 2x the aggregator fee)
+ *  - personal:  the client deals with the lawyer directly (pays 1x the aggregator fee)
+ */
+export const HANDLING = {
+  getmebail: { label: "Complete the case through GetMeBail", multiplier: 2 },
+  personal: { label: "Handle the case personally", multiplier: 1 },
+} as const;
+export type Handling = keyof typeof HANDLING;
+
 export type Enquiry = {
   id: number;
   practiceArea: string;
@@ -48,8 +60,14 @@ export type Enquiry = {
   budgetRange: number | null;
   budgetMin: number | null;
   budgetMax: number | null;
-  listFee: number | null;
-  listPaymentStatus: "unpaid" | "paid";
+  /** True once the admin has assigned a lawyer. Who it is stays hidden from the client until they pay. */
+  lawyerAssigned: boolean;
+  /** 1x aggregator fee for the assigned lawyer (their case fee x their aggregator service charge %), frozen at assignment. */
+  aggregatorFee: number | null;
+  handling: Handling | null;
+  /** What the client actually paid: 1x or 2x the aggregator fee. */
+  aggregatorPaid: number | null;
+  aggregatorPaymentStatus: "unpaid" | "paid";
   status: EnquiryStatus;
   createdAt: string;
 };
@@ -72,8 +90,11 @@ const toEnquiry = (r: RowDataPacket): Enquiry => ({
   fee: Number(r.fee ?? 0),
   paymentStatus: r.payment_status ?? "paid",
   ...budgetRange(r.budget, r.budget_range),
-  listFee: r.list_fee == null ? null : Number(r.list_fee),
-  listPaymentStatus: r.list_payment_status ?? "unpaid",
+  lawyerAssigned: !!r.lawyer_id,
+  aggregatorFee: r.aggregator_fee == null ? null : Number(r.aggregator_fee),
+  handling: r.handling ?? null,
+  aggregatorPaid: r.aggregator_paid == null ? null : Number(r.aggregator_paid),
+  aggregatorPaymentStatus: r.aggregator_payment_status ?? "unpaid",
   status: r.status,
   createdAt: new Date(r.created_at).toISOString(),
 });
@@ -127,105 +148,153 @@ export async function payEnquiry(clientId: number, id: number): Promise<Enquiry>
   return toEnquiry(after[0]);
 }
 
-export const MAX_MATCHES = 5;
+/** 1x aggregator fee for a lawyer: their case fee x their aggregator service charge %, in whole rupees. */
+export const aggregatorFeeFor = (l: Pick<Lawyer, "fee" | "commission">) => Math.round((l.fee * l.commission) / 100);
 
-/** Active lawyers in the request's area of law whose case fee is within the budget range, best ranked first, at most 5. */
-/** Lawyers in the client's case city, practising the area of law, with a fee inside the budget range. Best ranked first, at most 5. */
-export async function matchingLawyers(e: Pick<Enquiry, "practiceArea" | "city" | "budgetMin" | "budgetMax">): Promise<Lawyer[]> {
-  if (e.budgetMin == null || e.budgetMax == null) return [];
-  const city = e.city.trim().toLowerCase();
-  const ranked = await listLawyers({ area: e.practiceArea });
-  return ranked
-    .filter((l) => l.city.trim().toLowerCase() === city && l.fee >= e.budgetMin! && l.fee <= e.budgetMax!)
-    .slice(0, MAX_MATCHES);
-}
-
-async function ownEnquiry(clientId: number, id: number): Promise<Enquiry> {
+async function ownEnquiryRow(clientId: number, id: number): Promise<RowDataPacket> {
   await ensureSchema();
   const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM enquiries WHERE id = ? AND client_id = ?", [id, clientId]);
   if (!rows[0]) throw new AuthError("Request not found.", 404);
-  return toEnquiry(rows[0]);
+  return rows[0];
 }
 
 /**
- * Pay the fee that unlocks the matching lawyers. Only after our team has set the budget.
- * Simulated until a payment gateway is added.
+ * The client pays the aggregator fee to see the lawyer our team assigned: 2x if GetMeBail manages the whole case,
+ * 1x if they'll handle it personally. Simulated until a payment gateway is added.
  */
-export async function payLawyerList(clientId: number, id: number): Promise<Enquiry> {
-  const e = await ownEnquiry(clientId, id);
-  if (e.budget == null) throw new AuthError("Our team hasn't set your budget yet. They'll do it after your call.");
-  if (e.listPaymentStatus !== "paid") {
-    await pool.query("UPDATE enquiries SET list_payment_status = 'paid', list_paid_at = NOW() WHERE id = ?", [id]);
+export async function payAggregatorFee(clientId: number, id: number, handling: unknown): Promise<Enquiry> {
+  const row = await ownEnquiryRow(clientId, id);
+  if (!row.lawyer_id || row.aggregator_fee == null) throw new AuthError("Our team hasn't assigned a lawyer yet.", 409);
+  if (row.aggregator_payment_status === "paid") return toEnquiry(row);
+  if (typeof handling !== "string" || !Object.hasOwn(HANDLING, handling)) {
+    throw new AuthError("Choose whether GetMeBail should handle your case or you'll handle it personally.");
   }
-  return ownEnquiry(clientId, id);
+  const amount = Number(row.aggregator_fee) * HANDLING[handling as Handling].multiplier;
+  await pool.query(
+    `UPDATE enquiries SET handling = ?, aggregator_paid = ?, aggregator_payment_status = 'paid', aggregator_paid_at = NOW()
+      WHERE id = ? AND aggregator_payment_status = 'unpaid'`,
+    [handling, amount, id],
+  );
+  // The client can now review this lawyer.
+  await rememberShownLawyers(id, [row.lawyer_id]);
+  return toEnquiry(await ownEnquiryRow(clientId, id));
 }
 
-/** The matching lawyers, only once the list fee is paid. */
-export async function lawyersForEnquiry(
+/** The assigned lawyer with their mobile number. Only after the client has paid the aggregator fee. */
+export async function assignedLawyer(
   clientId: number,
   id: number,
-): Promise<{ enquiry: Enquiry; lawyers: (Lawyer & { phone: string; myReview: MyReview | null })[] }> {
-  const e = await ownEnquiry(clientId, id);
-  if (e.budget == null) throw new AuthError("Our team hasn't set your budget yet.", 403);
-  if (e.listPaymentStatus !== "paid") throw new AuthError("Pay the fee to see your lawyers.", 402);
-  const lawyers = await matchingLawyers(e);
-  // The client has paid the list fee, so they get the lawyers' mobile numbers. Nowhere else shares them.
-  const phones = new Map<string, string>();
-  if (lawyers.length) {
-    const [rows] = await pool.query<RowDataPacket[]>("SELECT id, phone FROM lawyers WHERE id IN (?)", [lawyers.map((l) => l.id)]);
-    rows.forEach((r) => phones.set(r.id, r.phone ?? ""));
-  }
-  await rememberShownLawyers(id, lawyers.map((l) => l.id));
+): Promise<{ enquiry: Enquiry; lawyer: (Lawyer & { phone: string; myReview: MyReview | null }) | null }> {
+  const row = await ownEnquiryRow(clientId, id);
+  const enquiry = toEnquiry(row);
+  if (!row.lawyer_id) throw new AuthError("Our team hasn't assigned a lawyer yet.", 409);
+  if (row.aggregator_payment_status !== "paid") throw new AuthError("Pay the aggregator fee to see your lawyer.", 402);
+  const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [row.lawyer_id]);
+  if (!rows[0]) return { enquiry, lawyer: null };
+  const l = toLawyer(rows[0]);
   const reviews = await myReviews(clientId, id);
-  return {
-    enquiry: e,
-    lawyers: lawyers.map((l) => ({ ...l, phone: phones.get(l.id) ?? "", myReview: reviews.get(l.id) ?? null })),
-  };
+  return { enquiry, lawyer: { ...l, phone: rows[0].phone ?? "", myReview: reviews.get(l.id) ?? null } };
 }
 
 // ---------- Admin ----------
+
+const ADMIN_SELECT = `SELECT e.*, c.name client_name, c.phone client_phone, c.email client_email,
+                             l.name lawyer_name, l.phone lawyer_phone
+                        FROM enquiries e
+                        LEFT JOIN clients c ON c.id = e.client_id
+                        LEFT JOIN lawyers l ON l.id = e.lawyer_id`;
+
+const toAdminEnquiry = (r: RowDataPacket) => ({
+  ...toEnquiry(r),
+  lawyerId: (r.lawyer_id ?? null) as string | null,
+  lawyerName: (r.lawyer_name ?? "") as string,
+  lawyerPhone: (r.lawyer_phone ?? "") as string,
+  clientName: (r.client_name ?? "") as string,
+  clientPhone: (r.client_phone ?? "") as string,
+  clientEmail: (r.client_email ?? "") as string,
+});
+export type AdminEnquiry = ReturnType<typeof toAdminEnquiry>;
 
 export async function listEnquiriesAdmin(status: string, page = 1) {
   await ensureSchema();
   const ok = (ENQUIRY_STATUSES as readonly string[]).includes(status);
   const where = ok ? "WHERE e.status = ?" : "";
-  return paged(
-    `SELECT COUNT(*) n FROM enquiries e ${where}`,
-    `SELECT e.*, c.name client_name, c.phone client_phone, c.email client_email
-       FROM enquiries e LEFT JOIN clients c ON c.id = e.client_id
-      ${where} ORDER BY e.created_at DESC`,
-    ok ? [status] : [],
-    page,
-    (r) => ({ ...toEnquiry(r), clientName: (r.client_name ?? "") as string, clientPhone: (r.client_phone ?? "") as string, clientEmail: (r.client_email ?? "") as string }),
-  );
+  return paged(`SELECT COUNT(*) n FROM enquiries e ${where}`, `${ADMIN_SELECT} ${where} ORDER BY e.created_at DESC`, ok ? [status] : [], page, toAdminEnquiry);
 }
 
-/** Admin list, plus how many lawyers each request currently matches (so the team can adjust the range). */
-export async function listEnquiriesAdminWithMatches(status: string, page = 1) {
-  const data = await listEnquiriesAdmin(status, page);
-  const rows = await Promise.all(data.rows.map(async (e) => ({ ...e, matches: e.budget == null ? null : (await matchingLawyers(e)).length })));
-  return { ...data, rows };
+export async function getEnquiryAdmin(id: number): Promise<AdminEnquiry | null> {
+  await ensureSchema();
+  const [rows] = await pool.query<RowDataPacket[]>(`${ADMIN_SELECT} WHERE e.id = ?`, [id]);
+  return rows[0] ? toAdminEnquiry(rows[0]) : null;
+}
+
+export type Candidate = Lawyer & { phone: string; aggregatorFee: number; inBudget: boolean };
+
+/** Minimum client star rating the admin can filter by when assigning. */
+export const MIN_RATINGS = [4.5, 4, 3.5, 3] as const;
+
+/**
+ * All lawyers the admin can assign to a request: active, in the request's city and area of law,
+ * ranked by ranking score (aggregator service charge, client reviews, experience; see lib/commission.ts).
+ * Filters: withinBudget = case fee inside the client's budget range; minRating = at least this many stars
+ * from client reviews (lawyers with no reviews are left out when a minimum is set).
+ * The currently assigned lawyer is always included, even if a filter would hide them.
+ */
+export async function candidateLawyers(
+  e: Enquiry & { lawyerId?: string | null },
+  filter: { withinBudget: boolean; minRating: number },
+): Promise<Candidate[]> {
+  const city = e.city.trim().toLowerCase();
+  const area = e.practiceArea.startsWith("Other") ? undefined : e.practiceArea;
+  const all = (await listLawyers({ area })).filter((l) => l.city.trim().toLowerCase() === city);
+  const inBudget = (l: Lawyer) => e.budgetMin == null || e.budgetMax == null || (l.fee >= e.budgetMin && l.fee <= e.budgetMax);
+  const list = all
+    .filter((l) => (!filter.withinBudget || inBudget(l)) && (!filter.minRating || (l.reviews > 0 && l.rating >= filter.minRating)))
+    .sort((a, b) => rankScore(b) - rankScore(a));
+  const current = e.lawyerId ? all.find((l) => l.id === e.lawyerId) : undefined;
+  if (current && !list.some((l) => l.id === current.id)) list.push(current);
+  const phones = new Map<string, string>();
+  if (list.length) {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT id, phone FROM lawyers WHERE id IN (?)", [list.map((l) => l.id)]);
+    rows.forEach((r) => phones.set(r.id, r.phone ?? ""));
+  }
+  return list.map((l) => ({ ...l, phone: phones.get(l.id) ?? "", aggregatorFee: aggregatorFeeFor(l), inBudget: inBudget(l) }));
 }
 
 /**
- * Admin enters the client's budget and the ± range after the call. The list fee is frozen the first time,
- * and becomes "paid" straight away when it is 0 (free).
+ * Assign a lawyer to a request. Freezes the 1x aggregator fee and moves the request to "lawyer assigned",
+ * which the client sees in the app. Can be changed until the client pays.
  */
-export async function setEnquiryBudget(id: number, budget: number, range: number) {
+export async function assignLawyer(id: number, lawyerId: string): Promise<{ lawyerName: string; aggregatorFee: number }> {
   await ensureSchema();
-  const listFee = await getLawyerListFee();
+  const [er] = await pool.query<RowDataPacket[]>("SELECT payment_status, aggregator_payment_status FROM enquiries WHERE id = ?", [id]);
+  if (!er[0]) throw new Error("Request not found.");
+  if (er[0].payment_status !== "paid") throw new Error("The client hasn't paid the consultation fee for this request yet.");
+  if (er[0].aggregator_payment_status === "paid") throw new Error("The client has already paid for this lawyer, so it can't be changed.");
+  const [lr] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ? AND status = 'active'", [lawyerId]);
+  if (!lr[0]) throw new Error("That lawyer isn't active.");
+  const l = toLawyer(lr[0]);
+  const fee = aggregatorFeeFor(l);
   await pool.query(
-    `UPDATE enquiries
-        SET budget = ?, budget_range = ?,
-            list_fee = COALESCE(list_fee, ?),
-            list_payment_status = IF(COALESCE(list_fee, ?) = 0, 'paid', list_payment_status),
-            list_paid_at = IF(COALESCE(list_fee, ?) = 0 AND list_paid_at IS NULL, NOW(), list_paid_at)
+    `UPDATE enquiries SET lawyer_id = ?, assigned_at = NOW(), aggregator_fee = ?, handling = NULL, status = 'lawyer_assigned'
       WHERE id = ?`,
-    [budget, range, listFee, listFee, listFee, id],
+    [l.id, fee, id],
   );
+  return { lawyerName: l.name, aggregatorFee: fee };
 }
 
+/** Admin enters the client's budget and the ± range after the call. Used to filter lawyers when assigning. */
+export async function setEnquiryBudget(id: number, budget: number, range: number) {
+  await ensureSchema();
+  await pool.query("UPDATE enquiries SET budget = ?, budget_range = ? WHERE id = ?", [budget, range, id]);
+}
+
+/** "lawyer assigned" is only set by assigning a lawyer, never by hand. */
 export async function setEnquiryStatus(id: number, status: EnquiryStatus) {
+  if (status === "lawyer_assigned") {
+    const [r] = await pool.query<RowDataPacket[]>("SELECT lawyer_id FROM enquiries WHERE id = ?", [id]);
+    if (!r[0]?.lawyer_id) throw new Error("Use Assign lawyer to pick a lawyer first.");
+  }
   await pool.query("UPDATE enquiries SET status = ? WHERE id = ?", [status, id]);
 }
 
@@ -233,20 +302,22 @@ export async function deleteEnquiry(id: number) {
   await pool.query("DELETE FROM enquiries WHERE id = ?", [id]);
 }
 
+/** For the dashboard and the "new request" alert in the admin panel. */
 export async function countNewEnquiries() {
   await ensureSchema();
   const [[r]] = await pool.query<RowDataPacket[]>(
-    `SELECT COUNT(*) total, SUM(status = 'new' AND payment_status = 'paid') fresh,
+    `SELECT COUNT(*) total, SUM(status = 'new' AND payment_status = 'paid') fresh, MAX(CASE WHEN payment_status = 'paid' THEN id END) latest_paid,
             COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN fee END), 0) fees,
-            COALESCE(SUM(CASE WHEN list_payment_status = 'paid' THEN list_fee END), 0) list_fees,
-            SUM(list_payment_status = 'paid' AND list_fee > 0) list_paid
+            COALESCE(SUM(CASE WHEN aggregator_payment_status = 'paid' THEN aggregator_paid END), 0) aggregator_fees,
+            SUM(aggregator_payment_status = 'paid') aggregator_count
        FROM enquiries`,
   );
   return {
     total: Number(r.total),
     fresh: Number(r.fresh ?? 0),
+    latestPaidId: Number(r.latest_paid ?? 0),
     fees: Number(r.fees),
-    listFees: Number(r.list_fees),
-    listPaid: Number(r.list_paid ?? 0),
+    aggregatorFees: Number(r.aggregator_fees),
+    aggregatorCount: Number(r.aggregator_count ?? 0),
   };
 }

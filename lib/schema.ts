@@ -65,20 +65,25 @@ export function ensureSchema() {
     await addColumn("enquiries", "paid_at", "DATETIME NULL AFTER payment_status");
     // Free requests (fee 0, including ones made before the fee existed) need no payment.
     await pool.query("UPDATE enquiries SET payment_status = 'paid' WHERE fee = 0 AND payment_status = 'unpaid'");
-    // After the call: client's budget, the ± range the admin allows, and the fee to unlock the matching lawyers.
+    // After the call: client's budget and the ± range the admin allows (used to filter lawyers when assigning).
     await addColumn("enquiries", "budget", "INT UNSIGNED NULL AFTER paid_at");
     await addColumn("enquiries", "budget_range", "INT UNSIGNED NULL AFTER budget");
-    await addColumn("enquiries", "list_fee", "INT UNSIGNED NULL AFTER budget_range");
-    await addColumn("enquiries", "list_payment_status", "ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid' AFTER list_fee");
-    await addColumn("enquiries", "list_paid_at", "DATETIME NULL AFTER list_payment_status");
+    // Lawyer assigned by the admin, and the aggregator fee the client pays to see them (1x personal, 2x through GetMeBail).
+    await addColumn("enquiries", "lawyer_id", "VARCHAR(64) NULL AFTER budget_range");
+    await addColumn("enquiries", "assigned_at", "DATETIME NULL AFTER lawyer_id");
+    await addColumn("enquiries", "aggregator_fee", "INT UNSIGNED NULL AFTER assigned_at");
+    await addColumn("enquiries", "handling", "ENUM('getmebail','personal') NULL AFTER aggregator_fee");
+    await addColumn("enquiries", "aggregator_paid", "INT UNSIGNED NULL AFTER handling");
+    await addColumn("enquiries", "aggregator_payment_status", "ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid' AFTER aggregator_paid");
+    await addColumn("enquiries", "aggregator_paid_at", "DATETIME NULL AFTER aggregator_payment_status");
     // Settings the admin can change in the admin panel (e.g. consultation_fee).
     await pool.query(`CREATE TABLE IF NOT EXISTS settings (
       name        VARCHAR(64)  PRIMARY KEY,
       value       VARCHAR(255) NOT NULL,
       updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`);
-    await pool.query("INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499'), ('lawyer_list_fee', '1000')");
-    // Lawyers a client was shown for a request (after paying the list fee). Only these can be reviewed.
+    await pool.query("INSERT IGNORE INTO settings (name, value) VALUES ('consultation_fee', '499')");
+    // The lawyer a client unlocked for a request (after paying the aggregator fee). Only these can be reviewed.
     await pool.query(`CREATE TABLE IF NOT EXISTS enquiry_lawyers (
       enquiry_id  INT UNSIGNED NOT NULL,
       lawyer_id   VARCHAR(64)  NOT NULL,

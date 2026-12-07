@@ -8,8 +8,8 @@ import { ensureSchema } from "./schema";
  * Client reviews. A lawyer's star rating and review count are worked out from these, never typed in:
  * rating = average stars of visible reviews (1 decimal), reviews = number of visible reviews.
  *
- * Who can review: a client who paid the lawyer list fee on a case request can rate each lawyer they were shown
- * for that request, once (they can change their stars or comment later). The admin can hide a review but not edit it.
+ * Who can review: a client who paid the aggregator fee on a case request can rate the lawyer assigned to it,
+ * once (they can change their stars or comment later). The admin can hide a review but not edit it.
  */
 
 export const REVIEW_STATUSES = ["visible", "hidden"] as const;
@@ -29,7 +29,7 @@ export type AdminReview = PublicReview & {
   status: ReviewStatus;
 };
 
-/** Remember which lawyers a client was shown for a request, so they can review them later even if matches change. */
+/** Remember which lawyer a client unlocked for a request, so they can review them (even if the request changes later). */
 export async function rememberShownLawyers(enquiryId: number, lawyerIds: string[]): Promise<void> {
   if (!lawyerIds.length) return;
   await ensureSchema();
@@ -68,16 +68,16 @@ export async function saveReview(clientId: number, enquiryId: number, input: { l
   if (comment.length > MAX_COMMENT) throw new AuthError(`Keep the comment under ${MAX_COMMENT} characters.`);
 
   const [own] = await pool.query<RowDataPacket[]>(
-    "SELECT list_payment_status FROM enquiries WHERE id = ? AND client_id = ?",
+    "SELECT aggregator_payment_status FROM enquiries WHERE id = ? AND client_id = ?",
     [enquiryId, clientId],
   );
   if (!own[0]) throw new AuthError("Request not found.", 404);
-  if (own[0].list_payment_status !== "paid") throw new AuthError("You can review lawyers after you unlock them.", 403);
+  if (own[0].aggregator_payment_status !== "paid") throw new AuthError("You can review your lawyer after you pay to see them.", 403);
   const [shown] = await pool.query<RowDataPacket[]>(
     "SELECT 1 FROM enquiry_lawyers WHERE enquiry_id = ? AND lawyer_id = ?",
     [enquiryId, lawyerId],
   );
-  if (!shown[0]) throw new AuthError("You can only review lawyers you were matched with for this request.", 403);
+  if (!shown[0]) throw new AuthError("You can only review the lawyer assigned to this request.", 403);
 
   // Editing keeps a hidden review hidden; the admin decides on that.
   await pool.query(

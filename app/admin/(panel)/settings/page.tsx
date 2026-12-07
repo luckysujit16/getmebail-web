@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/commission";
-import { getConsultationFee, getLawyerListFee, MAX_FEE_SETTING } from "@/lib/settings";
+import { getConsultationFee, MAX_FEE_SETTING } from "@/lib/settings";
 import { saveSettings } from "../../actions";
 import ActionForm, { SubmitButton } from "../../_state/ActionForm";
 import { PageTitle } from "../ui";
@@ -23,7 +23,7 @@ function FeeField({ id, label, help, value }: { id: string; label: string; help:
 }
 
 export default async function AdminSettings() {
-  const [fee, listFee] = await Promise.all([getConsultationFee(), getLawyerListFee()]);
+  const fee = await getConsultationFee();
   return (
     <>
       <PageTitle title="Settings" />
@@ -35,12 +35,18 @@ export default async function AdminSettings() {
           value={fee}
           help="What a client pays in the app after telling us about their case, before our team calls them. Set 0 to make it free. Changing it only affects new requests."
         />
-        <FeeField
-          id="lawyerListFee"
-          label="Lawyer list fee"
-          value={listFee}
-          help="What a client pays to see the lawyers matching their budget (up to 5). Fixed on a request when you first save its budget. Set 0 to make it free."
-        />
+        <section className="card space-y-3 p-6">
+          <p className="eyebrow">Aggregator fee</p>
+          <p className="text-sm text-white/60">
+            What a client pays to see the lawyer you assign. It&apos;s worked out per lawyer: their case fee × their aggregator
+            service charge %, fixed when you assign them.
+          </p>
+          <ul className="space-y-1 text-sm text-white/80">
+            <li>· Handle the case personally: <strong className="text-white">1×</strong> the aggregator fee</li>
+            <li>· Complete the case through GetMeBail: <strong className="text-white">2×</strong> the aggregator fee</li>
+          </ul>
+          <p className="text-xs text-white/40">Change a lawyer&apos;s case fee or aggregator service charge on their page under Lawyers.</p>
+        </section>
         </div>
         <SubmitButton className="btn-primary">Save settings</SubmitButton>
       </ActionForm>

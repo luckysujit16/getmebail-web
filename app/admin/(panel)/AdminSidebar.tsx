@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "@/components/Logo";
+import { useNewRequests } from "./useNewRequests";
 
 const ICONS = {
   dashboard: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z",
@@ -44,6 +45,7 @@ export default function AdminSidebar({ logout }: { logout: () => Promise<void> }
   const path = usePathname() ?? "";
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const fresh = useNewRequests();
 
   useEffect(() => setCollapsed(localStorage.getItem(KEY) === "1"), []);
   useEffect(() => setMobileOpen(false), [path]);
@@ -103,8 +105,21 @@ export default function AdminSidebar({ logout }: { logout: () => Promise<void> }
               title={collapsed ? n.label : undefined}
               className={`${item} ${collapsed ? "md:justify-center md:px-0" : ""} ${isActive(n.href) ? "bg-white text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
             >
-              <Icon d={n.icon} />
-              <span className={label}>{n.label}</span>
+              <span className="relative">
+                <Icon d={n.icon} />
+                {n.href === "/admin/enquiries/" && fresh > 0 && collapsed && (
+                  <span className="absolute -right-1.5 -top-1.5 hidden h-2.5 w-2.5 rounded-full bg-red-500 md:block" aria-hidden />
+                )}
+              </span>
+              <span className={`${label} flex-1`}>{n.label}</span>
+              {n.href === "/admin/enquiries/" && fresh > 0 && (
+                <span
+                  className={`${label} rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white`}
+                  title={`${fresh} paid request${fresh === 1 ? "" : "s"} waiting for a call`}
+                >
+                  {fresh}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
