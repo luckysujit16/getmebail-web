@@ -51,9 +51,10 @@ export default function RootLayout() {
             <Stack.Screen name="matches/[id]" options={{ title: "Your lawyers" }} />
             <Stack.Screen name="book/[id]" options={{ title: "Book a case", presentation: "modal" }} />
           </Stack.Protected>
-          {/* Lawyers get their own home: approval status, listing and cases. */}
+          {/* Lawyers get their own menu: My Clients, Fees and Profile, plus a screen to edit their details. */}
           <Stack.Protected guard={isLawyer}>
-            <Stack.Screen name="lawyer-home" options={{ headerShown: false }} />
+            <Stack.Screen name="(lawyer)" options={{ headerShown: false }} />
+            <Stack.Screen name="lawyer-edit" options={{ title: "Edit" }} />
           </Stack.Protected>
           {/* Sign up / sign in is the first thing a new user sees. */}
           <Stack.Protected guard={!signedIn}>

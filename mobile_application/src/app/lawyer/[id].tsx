@@ -9,6 +9,7 @@ import { C, R, S } from "@/constants/theme";
 import { formatMoney } from "@/lib/serviceCharge";
 import { QueryState } from "@/components/QueryState";
 import { useLawyer } from "@/lib/api";
+import { feeForArea, feeRange } from "@/lib/lawyers";
 
 export default function LawyerProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,10 +55,12 @@ export default function LawyerProfile() {
 
         <Text style={styles.body}>{lawyer.bio}</Text>
 
-        <View style={styles.chips}>
+        <View style={styles.card}>
+          <Text style={styles.factKey}>CASE FEE BY AREA OF LAW</Text>
           {lawyer.practiceAreas.map((a) => (
-            <View key={a} style={styles.chip}>
-              <Text style={styles.chipText}>{a}</Text>
+            <View key={a} style={styles.fact}>
+              <Text style={styles.factVal}>{a}</Text>
+              <Text style={styles.factVal}>{formatMoney(feeForArea(lawyer, a))}</Text>
             </View>
           ))}
         </View>
@@ -75,7 +78,10 @@ export default function LawyerProfile() {
       <View style={[styles.footer, { paddingBottom: S.lg + insets.bottom }]}>
         <View>
           <Text style={styles.footLabel}>One-time case fee</Text>
-          <Text style={styles.footFee}>{formatMoney(lawyer.fee)}</Text>
+          <Text style={styles.footFee}>
+            {feeRange(lawyer).min === feeRange(lawyer).max ? "" : "from "}
+            {formatMoney(feeRange(lawyer).min)}
+          </Text>
         </View>
         <Button
           title="Book this lawyer"

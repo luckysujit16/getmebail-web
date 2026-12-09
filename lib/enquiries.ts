@@ -2,7 +2,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { AuthError } from "./appAuth";
 import { pool } from "./db";
-import { PRACTICE_AREAS } from "./lawyers";
+import { feeForArea, PRACTICE_AREAS } from "./lawyers";
 import { paged } from "./adminData";
 import { ensureSchema } from "./schema";
 import { listLawyers, toLawyer } from "./data";
@@ -148,8 +148,12 @@ export async function payEnquiry(clientId: number, id: number): Promise<Enquiry>
   return toEnquiry(after[0]);
 }
 
-/** 1x aggregator fee for a lawyer: their case fee x their aggregator service charge %, in whole rupees. */
-export const aggregatorFeeFor = (l: Pick<Lawyer, "fee" | "commission">) => Math.round((l.fee * l.commission) / 100);
+/**
+ * 1x aggregator fee for a lawyer on a request: their case fee for the request's area of law
+ * x their aggregator service charge %, in whole rupees.
+ */
+export const aggregatorFeeFor = (l: Pick<Lawyer, "fee" | "areaFees" | "commission">, area?: string | null) =>
+  Math.round((feeForArea(l, area) * l.commission) / 100);
 
 async function ownEnquiryRow(clientId: number, id: number): Promise<RowDataPacket> {
   await ensureSchema();
@@ -228,7 +232,8 @@ export async function getEnquiryAdmin(id: number): Promise<AdminEnquiry | null> 
   return rows[0] ? toAdminEnquiry(rows[0]) : null;
 }
 
-export type Candidate = Lawyer & { phone: string; aggregatorFee: number; inBudget: boolean };
+/** areaFee = the lawyer's case fee for this request's area of law. */
+export type Candidate = Lawyer & { phone: string; areaFee: number; aggregatorFee: number; inBudget: boolean };
 
 /** Minimum client star rating the admin can filter by when assigning. */
 export const MIN_RATINGS = [4.5, 4, 3.5, 3] as const;
@@ -247,7 +252,8 @@ export async function candidateLawyers(
   const city = e.city.trim().toLowerCase();
   const area = e.practiceArea.startsWith("Other") ? undefined : e.practiceArea;
   const all = (await listLawyers({ area })).filter((l) => l.city.trim().toLowerCase() === city);
-  const inBudget = (l: Lawyer) => e.budgetMin == null || e.budgetMax == null || (l.fee >= e.budgetMin && l.fee <= e.budgetMax);
+  const feeOf = (l: Lawyer) => feeForArea(l, area);
+  const inBudget = (l: Lawyer) => e.budgetMin == null || e.budgetMax == null || (feeOf(l) >= e.budgetMin && feeOf(l) <= e.budgetMax);
   const list = all
     .filter((l) => (!filter.withinBudget || inBudget(l)) && (!filter.minRating || (l.reviews > 0 && l.rating >= filter.minRating)))
     .sort((a, b) => rankScore(b) - rankScore(a));
@@ -258,7 +264,13 @@ export async function candidateLawyers(
     const [rows] = await pool.query<RowDataPacket[]>("SELECT id, phone FROM lawyers WHERE id IN (?)", [list.map((l) => l.id)]);
     rows.forEach((r) => phones.set(r.id, r.phone ?? ""));
   }
-  return list.map((l) => ({ ...l, phone: phones.get(l.id) ?? "", aggregatorFee: aggregatorFeeFor(l), inBudget: inBudget(l) }));
+  return list.map((l) => ({
+    ...l,
+    phone: phones.get(l.id) ?? "",
+    areaFee: feeOf(l),
+    aggregatorFee: aggregatorFeeFor(l, area),
+    inBudget: inBudget(l),
+  }));
 }
 
 /**
@@ -267,14 +279,18 @@ export async function candidateLawyers(
  */
 export async function assignLawyer(id: number, lawyerId: string): Promise<{ lawyerName: string; aggregatorFee: number }> {
   await ensureSchema();
-  const [er] = await pool.query<RowDataPacket[]>("SELECT payment_status, aggregator_payment_status FROM enquiries WHERE id = ?", [id]);
+  const [er] = await pool.query<RowDataPacket[]>(
+    "SELECT payment_status, aggregator_payment_status, practice_area FROM enquiries WHERE id = ?",
+    [id],
+  );
   if (!er[0]) throw new Error("Request not found.");
   if (er[0].payment_status !== "paid") throw new Error("The client hasn't paid the consultation fee for this request yet.");
   if (er[0].aggregator_payment_status === "paid") throw new Error("The client has already paid for this lawyer, so it can't be changed.");
   const [lr] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ? AND status = 'active'", [lawyerId]);
   if (!lr[0]) throw new Error("That lawyer isn't active.");
   const l = toLawyer(lr[0]);
-  const fee = aggregatorFeeFor(l);
+  // Uses the lawyer's fee for this request's area of law.
+  const fee = aggregatorFeeFor(l, er[0].practice_area);
   await pool.query(
     `UPDATE enquiries SET lawyer_id = ?, assigned_at = NOW(), aggregator_fee = ?, handling = NULL, status = 'lawyer_assigned'
       WHERE id = ?`,
@@ -320,4 +336,64 @@ export async function countNewEnquiries() {
     aggregatorFees: Number(r.aggregator_fees),
     aggregatorCount: Number(r.aggregator_count ?? 0),
   };
+}
+
+/** A client our team assigned to a lawyer, shown in the lawyer's app once the client has paid the aggregator fee. */
+export type LawyerClient = {
+  requestId: number;
+  clientName: string;
+  clientPhone: string;
+  clientEmail: string;
+  practiceArea: string;
+  city: string;
+  court: string;
+  courtName: string;
+  details: string;
+  // The client's budget and best time to call are for our team only, so they're never sent to the lawyer.
+  handling: Handling | null;
+  /** The lawyer's case fee for this area of law, and what they receive after the aggregator service charge. */
+  caseFee: number;
+  youReceive: number;
+  assignedAt: string | null;
+  paidAt: string | null;
+};
+
+/**
+ * Clients assigned to a lawyer. The client's details are shared only after the client pays the aggregator fee,
+ * the same moment the client gets the lawyer's number. `waiting` counts assignments still waiting for that payment.
+ */
+export async function lawyerClients(lawyerId: string): Promise<{ clients: LawyerClient[]; waiting: number }> {
+  await ensureSchema();
+  const [lr] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [lawyerId]);
+  const lawyer = lr[0] ? toLawyer(lr[0]) : undefined;
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT e.*, c.name client_name, c.phone client_phone, c.email client_email
+       FROM enquiries e LEFT JOIN clients c ON c.id = e.client_id
+      WHERE e.lawyer_id = ? AND e.status <> 'closed'
+      ORDER BY COALESCE(e.aggregator_paid_at, e.assigned_at) DESC`,
+    [lawyerId],
+  );
+  const paid = rows.filter((r) => r.aggregator_payment_status === "paid");
+  const clients = paid.map((r): LawyerClient => {
+    const e = toEnquiry(r);
+    const caseFee = lawyer ? feeForArea(lawyer, e.practiceArea) : 0;
+    const pct = lawyer?.commission ?? 0;
+    return {
+      requestId: e.id,
+      clientName: (r.client_name ?? "") as string,
+      clientPhone: (r.client_phone ?? "") as string,
+      clientEmail: (r.client_email ?? "") as string,
+      practiceArea: e.practiceArea,
+      city: e.city,
+      court: e.court,
+      courtName: e.courtName,
+      details: e.details,
+      handling: e.handling,
+      caseFee,
+      youReceive: Math.round(caseFee * (1 - pct / 100)),
+      assignedAt: r.assigned_at ? new Date(r.assigned_at).toISOString() : null,
+      paidAt: r.aggregator_paid_at ? new Date(r.aggregator_paid_at).toISOString() : null,
+    };
+  });
+  return { clients, waiting: rows.length - paid.length };
 }

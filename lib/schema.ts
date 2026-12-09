@@ -23,6 +23,8 @@ export function ensureSchema() {
 
     await addColumn("lawyers", "google_sub", "VARCHAR(64) NULL UNIQUE AFTER email");
     await addColumn("lawyers", "bar_council_no", "VARCHAR(60) NULL AFTER education");
+    // Case fee per area of law, e.g. {"Family Law": 25000}. Areas not listed use the default `fee`.
+    await addColumn("lawyers", "area_fees", "TEXT NULL AFTER fee");
 
     await pool.query(`CREATE TABLE IF NOT EXISTS otp_codes (
       id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

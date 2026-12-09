@@ -35,7 +35,8 @@ CREATE TABLE lawyers (
   rating              DECIMAL(2,1) NOT NULL DEFAULT 0,
   reviews             INT UNSIGNED NOT NULL DEFAULT 0,
   cases_handled       INT UNSIGNED NOT NULL DEFAULT 0,
-  fee                 DECIMAL(10,2) NOT NULL,
+  fee                 DECIMAL(10,2) NOT NULL,                -- default case fee
+  area_fees           TEXT         NULL,                     -- JSON {"Family Law": 25000}; missing areas use fee
   service_charge_pct  DECIMAL(4,2) NOT NULL DEFAULT 5.00,
   languages           JSON         NOT NULL,
   bio                 TEXT         NULL,

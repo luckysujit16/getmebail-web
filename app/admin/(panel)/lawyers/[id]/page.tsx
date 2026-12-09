@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLawyerRow } from "@/lib/adminData";
 import LawyerForm from "../LawyerForm";
@@ -15,9 +14,6 @@ export default async function EditLawyer({ params }: Props) {
       <PageTitle title={lawyer.name} crumbs={[{ label: "Lawyers", href: "/admin/lawyers/" }]}>
         <div className="flex items-center gap-3">
           <StatusPill status={lawyer.status} />
-          {lawyer.status === "active" && (
-            <Link href={`/lawyers/${lawyer.id}/`} target="_blank" className="btn-outline !py-2 text-xs">Public profile ↗</Link>
-          )}
         </div>
       </PageTitle>
       <LawyerForm lawyer={lawyer} />

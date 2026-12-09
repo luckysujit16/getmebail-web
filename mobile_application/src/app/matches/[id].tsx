@@ -103,7 +103,7 @@ function Unlocked({ enquiry, data }: { enquiry: Enquiry; data: ReturnType<typeof
           <Text style={styles.optionBody}>Paid {formatMoney(enquiry.aggregatorPaid ?? 0)}</Text>
         </View>
       )}
-      <LawyerCard lawyer={l} />
+      <LawyerCard lawyer={l} area={enquiry.practiceArea} />
       {l.phone ? (
         <Pressable onPress={() => void Linking.openURL(`tel:${l.phone}`)} style={({ pressed }) => [styles.call, pressed && { opacity: 0.8 }]}>
           <Text style={styles.callLabel}>Call {l.name.split(" ")[0]}</Text>

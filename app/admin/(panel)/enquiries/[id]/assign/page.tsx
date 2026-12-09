@@ -135,7 +135,8 @@ export default async function AssignLawyer({ params, searchParams }: Props) {
                     )}
                   </td>
                   <td className={td}>
-                    {formatMoney(l.fee)}
+                    {formatMoney(l.areaFee)}
+                    {l.areaFee !== l.fee && <p className="text-xs text-white/40">for {e.practiceArea}</p>}
                     {!l.inBudget && <p className="text-xs text-red-300">Outside budget</p>}
                   </td>
                   <td className={td}>{l.commission}%</td>

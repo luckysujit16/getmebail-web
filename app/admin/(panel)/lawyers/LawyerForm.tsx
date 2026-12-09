@@ -7,7 +7,7 @@ import FormTabs from "../FormTabs";
 
 const EMPTY: LawyerRow = {
   id: "", name: "", phone: "", email: "", title: "", city: "", practiceAreas: [], experience: 0, rating: 0, reviews: 0,
-  casesHandled: 0, fee: 10000, serviceCharge: MIN_COMMISSION, languages: ["English", "Hindi"], bio: "", education: "",
+  casesHandled: 0, fee: 10000, areaFees: {}, serviceCharge: MIN_COMMISSION, languages: ["English", "Hindi"], bio: "", education: "",
   responseTime: "within 4 hours", status: "pending",
 };
 
@@ -58,7 +58,16 @@ export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
       </section>
 
       <section className="card grid gap-5 p-6 sm:grid-cols-2">
-        <Field label="One-time case fee (₹)" name="fee" type="number" min={1} step="1" defaultValue={l.fee} required />
+        <Field
+          label="Default case fee (₹)"
+          name="fee"
+          type="number"
+          min={1}
+          step="1"
+          defaultValue={l.fee}
+          required
+          hint="Used for any area of law that has no fee of its own below."
+        />
         <Field
           label="Aggregator service charge (%)"
           name="serviceCharge"
@@ -80,6 +89,29 @@ export default function LawyerForm({ lawyer }: { lawyer?: LawyerRow }) {
             Calculated from client reviews, can&apos;t be edited.{" "}
             {l.id && <a className="underline" href={`/admin/reviews/?lawyer=${encodeURIComponent(l.id)}`}>See reviews</a>}
           </p>
+        </div>
+        <div className="sm:col-span-2">
+          <p className="label">Case fee for each area of law (₹)</p>
+          <p className="mb-3 text-xs text-white/40">
+            Leave a box empty to use the default fee. Only the areas ticked on the Profile tab are saved. The fee for the
+            client&apos;s area is used for the budget filter and the aggregator fee.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PRACTICE_AREAS.map((a) => (
+              <label key={a} className="flex items-center gap-3 text-sm">
+                <span className={`w-48 shrink-0 ${l.practiceAreas.includes(a) ? "text-white" : "text-white/40"}`}>{a}</span>
+                <input
+                  type="number"
+                  name={`areaFee:${a}`}
+                  min={1}
+                  step="1"
+                  defaultValue={l.areaFees[a] ?? ""}
+                  placeholder={`Default (${l.fee})`}
+                  className="input"
+                />
+              </label>
+            ))}
+          </div>
         </div>
         <Field label="Cases handled" name="casesHandled" type="number" min={0} defaultValue={l.casesHandled} />
         <div>

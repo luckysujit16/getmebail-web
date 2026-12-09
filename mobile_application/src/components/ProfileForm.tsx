@@ -24,20 +24,25 @@ export function ProfileForm({ signup, onCancel }: Props) {
   const [barCouncilNo, setBarCouncilNo] = useState("");
   const [areas, setAreas] = useState<string[]>([]);
   const [experience, setExperience] = useState("");
-  const [fee, setFee] = useState("");
+  // Case fee for each practice area the lawyer picks.
+  const [fees, setFees] = useState<Record<string, string>>({});
   const [serviceCharge, setServiceCharge] = useState(10);
   const [languages, setLanguages] = useState("");
   const [bio, setBio] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const feeNum = Number(fee) || 0;
+  const areaFees = Object.fromEntries(areas.map((a) => [a, Number(fees[a]) || 0]));
+  const feeValues = Object.values(areaFees);
+  const feesOk = areas.length > 0 && feeValues.every((f) => f >= 500);
+  const feeNum = feeValues.length ? Math.min(...feeValues) : 0;
+  const feeMax = feeValues.length ? Math.max(...feeValues) : 0;
   const payout = Math.round(feeNum * (1 - serviceCharge / 100));
   const phoneOk = !needsPhone || /^[6-9]\d{9}$/.test(phone.replace(/\D/g, ""));
   const ready =
     name.trim().length >= 2 &&
     phoneOk &&
-    (!lawyer || (title.trim() && city.trim() && barCouncilNo.trim() && areas.length && experience !== "" && feeNum >= 500));
+    (!lawyer || (title.trim() && city.trim() && barCouncilNo.trim() && areas.length && experience !== "" && feesOk));
 
   const toggleArea = (a: string) => setAreas((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]));
 
@@ -57,6 +62,7 @@ export function ProfileForm({ signup, onCancel }: Props) {
               practiceAreas: areas,
               experience: Number(experience),
               fee: feeNum,
+              areaFees,
               serviceCharge,
               languages,
               bio: bio.trim(),
@@ -125,12 +131,25 @@ export function ProfileForm({ signup, onCancel }: Props) {
                   <Input value={experience} onChangeText={(t) => setExperience(t.replace(/\D/g, "").slice(0, 2))} placeholder="e.g. 8" keyboardType="number-pad" />
                 </Field>
               </View>
-              <View style={{ flex: 1 }}>
-                <Field label="CASE FEE (₹)">
-                  <Input value={fee} onChangeText={(t) => setFee(t.replace(/\D/g, "").slice(0, 8))} placeholder="e.g. 15000" keyboardType="number-pad" />
-                </Field>
-              </View>
             </View>
+            {areas.length > 0 && (
+              <Field label="CASE FEE FOR EACH AREA (₹)">
+                <Text style={styles.help}>One-time fee the client pays for a case in that area of law. At least ₹500.</Text>
+                {areas.map((a) => (
+                  <View key={a} style={{ flexDirection: "row", alignItems: "center", gap: S.md }}>
+                    <Text style={[styles.help, { flex: 1, color: C.text }]}>{a}</Text>
+                    <View style={{ width: 140 }}>
+                      <Input
+                        value={fees[a] ?? ""}
+                        onChangeText={(t) => setFees((cur) => ({ ...cur, [a]: t.replace(/\D/g, "").slice(0, 8) }))}
+                        placeholder="e.g. 15000"
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                  </View>
+                ))}
+              </Field>
+            )}
 
             <Field label="AGGREGATOR SERVICE CHARGE">
               <Text style={styles.help}>
@@ -148,7 +167,8 @@ export function ProfileForm({ signup, onCancel }: Props) {
                 </Text>
                 {feeNum > 0 && (
                   <Text style={styles.summaryText}>
-                    Client pays {formatMoney(feeNum)} · you receive {formatMoney(payout)}
+                    {feeMax > feeNum ? `On your lowest fee: client pays ${formatMoney(feeNum)}` : `Client pays ${formatMoney(feeNum)}`} · you
+                    receive {formatMoney(payout)}
                   </Text>
                 )}
               </View>

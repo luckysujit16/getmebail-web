@@ -8,7 +8,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { createLawyer } from "./adminData";
 import { MAX_COMMISSION, MIN_COMMISSION } from "./commission";
 import { pool } from "./db";
-import { PRACTICE_AREAS } from "./lawyers";
+import { parseAreaFees, PRACTICE_AREAS } from "./lawyers";
 import { normalizePhone, phoneVariants } from "./phone";
 import { ensureSchema } from "./schema";
 import { sendOtpSms, smsConfigured } from "./sms";
@@ -45,9 +45,19 @@ export type AppLawyer = {
   title: string;
   practiceAreas: string[];
   experience: number;
+  /** Default case fee, used for any area without its own fee. */
   fee: number;
+  /** Case fee per area of law. Missing areas use `fee`. */
+  areaFees: Record<string, number>;
   serviceCharge: number;
   barCouncilNo: string;
+  languages: string[];
+  bio: string;
+  education: string;
+  responseTime: string;
+  rating: number;
+  reviews: number;
+  casesHandled: number;
   status: "pending" | "active" | "suspended";
 };
 export type Account = { role: "client"; client: AppClient } | { role: "lawyer"; lawyer: AppLawyer };
@@ -73,8 +83,16 @@ const toLawyer = (r: RowDataPacket): AppLawyer => ({
   practiceAreas: json(r.practice_areas),
   experience: r.experience_years,
   fee: Number(r.fee),
+  areaFees: parseAreaFees(r.area_fees),
   serviceCharge: Number(r.service_charge_pct),
   barCouncilNo: r.bar_council_no ?? "",
+  languages: json(r.languages),
+  bio: r.bio ?? "",
+  education: r.education ?? "",
+  responseTime: r.response_time ?? "",
+  rating: Number(r.rating ?? 0),
+  reviews: Number(r.reviews ?? 0),
+  casesHandled: Number(r.cases_handled ?? 0),
   status: r.status,
 });
 
@@ -201,7 +219,9 @@ export async function requestOtp(body: { phone?: unknown; role?: unknown }) {
   ]);
   await sendOtpSms(phone, code);
 
-  const showCode = !smsConfigured() && process.env.NODE_ENV !== "production";
+  // Without an SMS provider the app shows the code on screen: always in `npm run dev`, and in a production
+  // build (`npm run build` + `npm start`) only when SHOW_TEST_OTP=true is set in .env, for testing.
+  const showCode = !smsConfigured() && (process.env.NODE_ENV !== "production" || process.env.SHOW_TEST_OTP === "true");
   return { phone, isNewUser: !existing, ...(showCode ? { devOtp: code } : {}) };
 }
 
@@ -296,7 +316,13 @@ export async function register(body: { signupToken?: unknown; profile?: Record<s
       .map(String)
       .filter((a) => (PRACTICE_AREAS as readonly string[]).includes(a));
     const experience = Math.round(Number(p.experience));
-    const fee = Math.round(Number(p.fee));
+    // Optional fee per area of law, e.g. { "Family Law": 25000 }. Only the lawyer's own areas are kept.
+    const areaFees = Object.fromEntries(
+      Object.entries(parseAreaFees(p.areaFees)).filter(([a]) => practiceAreas.includes(a)),
+    );
+    // The default fee: what they entered, or otherwise their lowest area fee.
+    const feeValues = Object.values(areaFees);
+    const fee = Math.round(Number(p.fee)) || (feeValues.length ? Math.min(...feeValues) : NaN);
     const serviceCharge = Number(p.serviceCharge);
     if (!title) throw new AuthError("Enter your title, e.g. Advocate or Criminal Lawyer.");
     if (!city) throw new AuthError("Enter your city.");
@@ -304,6 +330,8 @@ export async function register(body: { signupToken?: unknown; profile?: Record<s
     if (!practiceAreas.length) throw new AuthError("Pick at least one practice area.");
     if (!(experience >= 0 && experience <= 70)) throw new AuthError("Enter your years of experience.");
     if (!(fee >= 500 && fee <= 10_000_000)) throw new AuthError("Enter your one-time case fee (at least ₹500).");
+    for (const [a, f] of Object.entries(areaFees))
+      if (!(f >= 500 && f <= 10_000_000)) throw new AuthError(`Enter a case fee of at least ₹500 for ${a}.`);
     if (!(serviceCharge >= MIN_COMMISSION && serviceCharge <= MAX_COMMISSION))
       throw new AuthError(`Aggregator service charge must be between ${MIN_COMMISSION}% and ${MAX_COMMISSION}%.`);
 
@@ -319,6 +347,7 @@ export async function register(body: { signupToken?: unknown; profile?: Record<s
       reviews: 0,
       casesHandled: 0,
       fee,
+      areaFees,
       serviceCharge,
       languages: text(p.languages).split(",").map((s) => s.trim()).filter(Boolean),
       bio: text(p.bio, 2000),
@@ -360,4 +389,60 @@ export { accountStatus };
 export async function logout(req: Request) {
   const token = bearer(req);
   if (token) await pool.query("DELETE FROM app_sessions WHERE token_hash = ?", [sha256(token)]);
+}
+
+/**
+ * A signed-in lawyer updates their own profile and fees from the app.
+ * Name, mobile number and Bar Council number are fixed: only our team can change them (admin panel).
+ * Fields left out of `body` keep their current value.
+ */
+export async function updateOwnLawyer(lawyerId: string, body: Record<string, unknown>): Promise<AppLawyer> {
+  await ensureSchema();
+  const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [lawyerId]);
+  if (!rows[0]) throw new AuthError("Account not found.", 404);
+  const cur = toLawyer(rows[0]);
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k);
+
+  const title = has("title") ? text(body.title, 120) : cur.title;
+  const city = has("city") ? text(body.city, 80) : cur.city;
+  const email = has("email") ? text(body.email, 160) : cur.email;
+  const experience = has("experience") ? Math.round(Number(body.experience)) : cur.experience;
+  const languages = has("languages")
+    ? (Array.isArray(body.languages) ? body.languages.map(String) : text(body.languages).split(","))
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 12)
+    : cur.languages;
+  const education = has("education") ? text(body.education, 200) : cur.education;
+  const responseTime = has("responseTime") ? text(body.responseTime, 60) : cur.responseTime;
+  const bio = has("bio") ? text(body.bio, 2000) : cur.bio;
+  const practiceAreas = has("practiceAreas")
+    ? (Array.isArray(body.practiceAreas) ? body.practiceAreas : [])
+        .map(String)
+        .filter((a, i, all) => (PRACTICE_AREAS as readonly string[]).includes(a) && all.indexOf(a) === i)
+    : cur.practiceAreas;
+  const serviceCharge = has("serviceCharge") ? Number(body.serviceCharge) : cur.serviceCharge;
+  const areaFees = has("areaFees") ? parseAreaFees(body.areaFees) : cur.areaFees;
+
+  if (!title) throw new AuthError("Enter your title, e.g. Advocate or Criminal Lawyer.");
+  if (!city) throw new AuthError("Enter your city.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AuthError("Enter a valid email address, or leave it empty.");
+  if (!(experience >= 0 && experience <= 70)) throw new AuthError("Enter your years of experience.");
+  if (!practiceAreas.length) throw new AuthError("Pick at least one practice area.");
+  if (!(serviceCharge >= MIN_COMMISSION && serviceCharge <= MAX_COMMISSION))
+    throw new AuthError(`Aggregator service charge must be between ${MIN_COMMISSION}% and ${MAX_COMMISSION}%.`);
+  // Every practice area needs a fee: its own, or the default fee.
+  const fees = Object.fromEntries(practiceAreas.map((a) => [a, areaFees[a] ?? cur.fee]));
+  for (const [a, f] of Object.entries(fees))
+    if (!(f >= 500 && f <= 10_000_000)) throw new AuthError(`Enter a case fee of at least ₹500 for ${a}.`);
+  const fee = Math.min(...Object.values(fees));
+
+  await pool.query(
+    `UPDATE lawyers SET title=?, city=?, email=?, experience_years=?, languages=?, education=?, response_time=?, bio=?,
+            practice_areas=?, fee=?, area_fees=?, service_charge_pct=? WHERE id = ?`,
+    [title, city, email || null, experience, JSON.stringify(languages), education || null, responseTime || null, bio || null,
+     JSON.stringify(practiceAreas), fee, JSON.stringify(fees), serviceCharge, lawyerId],
+  );
+  const [after] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [lawyerId]);
+  return toLawyer(after[0]);
 }

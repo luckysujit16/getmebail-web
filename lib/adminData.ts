@@ -5,6 +5,7 @@ import { MAX_COMMISSION, MIN_COMMISSION } from "./commission";
 import { pageSize, type Paged } from "./pagination";
 import { ensureSchema } from "./schema";
 import { normalizePhone } from "./phone";
+import { parseAreaFees } from "./lawyers";
 
 /** Runs COUNT then a LIMIT/OFFSET query, clamping the page to the last one. */
 export async function paged<T>(countSql: string, rowsSql: string, args: unknown[], page: number, map: (r: RowDataPacket) => T): Promise<Paged<T>> {
@@ -64,7 +65,10 @@ export type LawyerRow = {
   rating: number;
   reviews: number;
   casesHandled: number;
+  /** Default case fee, used for any area without its own fee. */
   fee: number;
+  /** Case fee per area of law. Missing areas use `fee`. */
+  areaFees: Record<string, number>;
   serviceCharge: number;
   languages: string[];
   bio: string;
@@ -85,7 +89,8 @@ const toLawyerRow = (r: RowDataPacket): LawyerRow => ({
   rating: r.rating,
   reviews: r.reviews,
   casesHandled: r.cases_handled,
-  fee: r.fee,
+  fee: Number(r.fee),
+  areaFees: parseAreaFees(r.area_fees),
   serviceCharge: r.service_charge_pct,
   languages: json(r.languages),
   bio: r.bio ?? "",
@@ -122,7 +127,9 @@ export function validateLawyer(l: LawyerInput): string | null {
   if (!l.name.trim() || !l.title.trim() || !l.city.trim()) return "Name, title and city are required.";
   if (!normalizePhone(l.phone)) return "Enter the lawyer's 10-digit Indian mobile number. It's required.";
   if (!l.practiceAreas.length) return "Pick at least one practice area.";
-  if (!(l.fee > 0)) return "Case fee must be more than 0.";
+  if (!(l.fee > 0)) return "Default case fee must be more than 0.";
+  for (const [area, fee] of Object.entries(l.areaFees ?? {}))
+    if (!(fee > 0)) return `The case fee for ${area} must be more than 0, or leave it empty to use the default fee.`;
   if (!(l.serviceCharge >= MIN_COMMISSION && l.serviceCharge <= MAX_COMMISSION))
     return `Aggregator service charge must be between ${MIN_COMMISSION}% and ${MAX_COMMISSION}%.`;
   if (!(LAWYER_STATUSES as readonly string[]).includes(l.status)) return "Invalid status.";
@@ -139,6 +146,8 @@ const lawyerValues = (l: LawyerInput) => [
   l.experience,
   l.casesHandled,
   l.fee,
+  // Only keep fees for areas the lawyer actually practises.
+  JSON.stringify(Object.fromEntries(Object.entries(l.areaFees ?? {}).filter(([a, f]) => l.practiceAreas.includes(a) && f > 0))),
   l.serviceCharge,
   JSON.stringify(l.languages),
   l.bio.trim(),
@@ -150,23 +159,25 @@ const lawyerValues = (l: LawyerInput) => [
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "lawyer";
 
 export async function createLawyer(l: LawyerInput): Promise<string> {
+  await ensureSchema();
   let id = slug(l.name);
   const [taken] = await pool.query<RowDataPacket[]>("SELECT id FROM lawyers WHERE id = ? OR id LIKE ?", [id, `${id}-%`]);
   if (taken.length) id = `${id}-${taken.length + 1}`;
   await pool.query(
     // rating and reviews start at 0 and only change through client reviews (lib/reviews.ts).
     `INSERT INTO lawyers (id, name, phone, email, title, city, practice_areas, experience_years, cases_handled,
-                          fee, service_charge_pct, languages, bio, education, response_time, status, rating, reviews)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
+                          fee, area_fees, service_charge_pct, languages, bio, education, response_time, status, rating, reviews)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
     [id, ...lawyerValues(l)],
   );
   return id;
 }
 
 export async function updateLawyer(id: string, l: LawyerInput) {
+  await ensureSchema();
   await pool.query(
     `UPDATE lawyers SET name=?, phone=?, email=?, title=?, city=?, practice_areas=?, experience_years=?,
-            cases_handled=?, fee=?, service_charge_pct=?, languages=?, bio=?, education=?, response_time=?, status=?
+            cases_handled=?, fee=?, area_fees=?, service_charge_pct=?, languages=?, bio=?, education=?, response_time=?, status=?
       WHERE id = ?`,
     [...lawyerValues(l), id],
   );

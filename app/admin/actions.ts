@@ -80,6 +80,12 @@ function readLawyer(form: FormData): LawyerInput {
     reviews: num(form, "reviews"),
     casesHandled: num(form, "casesHandled"),
     fee: num(form, "fee"),
+    // One optional box per area: "areaFee:Family Law". Empty means "use the default fee".
+    areaFees: Object.fromEntries(
+      [...form.entries()]
+        .filter(([k, v]) => k.startsWith("areaFee:") && String(v).trim() !== "")
+        .map(([k, v]) => [k.slice("areaFee:".length), Math.round(Number(v))]),
+    ),
     serviceCharge: num(form, "serviceCharge"),
     languages: str(form, "languages").split(",").map((s) => s.trim()).filter(Boolean),
     bio: str(form, "bio"),

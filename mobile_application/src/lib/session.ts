@@ -15,9 +15,19 @@ export type LawyerAccount = {
   title: string;
   practiceAreas: string[];
   experience: number;
+  /** Default case fee, used for any area without its own fee. */
   fee: number;
+  /** Case fee per area of law. Missing areas use `fee`. */
+  areaFees?: Record<string, number>;
   serviceCharge: number;
   barCouncilNo: string;
+  languages?: string[];
+  bio?: string;
+  education?: string;
+  responseTime?: string;
+  rating?: number;
+  reviews?: number;
+  casesHandled?: number;
   status: "pending" | "active" | "suspended";
 };
 

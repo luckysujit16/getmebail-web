@@ -8,7 +8,7 @@ import { C, R, S } from "@/constants/theme";
 import { formatMoney } from "@/lib/serviceCharge";
 import { QueryState } from "@/components/QueryState";
 import { useBookCase, useLawyer } from "@/lib/api";
-import { initials } from "@/lib/lawyers";
+import { feeForArea, initials } from "@/lib/lawyers";
 
 export default function BookCase() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,16 +19,20 @@ export default function BookCase() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [paid, setPaid] = useState(false);
+  const [area, setArea] = useState<string | null>(null);
   const paying = book.isPending;
 
   if (!lawyer) return <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />;
-  const submitted = title.trim().length > 2;
+  // The fee depends on the area of law, so pick one when the lawyer has several.
+  const caseArea = area ?? (lawyer.practiceAreas.length === 1 ? lawyer.practiceAreas[0] : null);
+  const fee = feeForArea(lawyer, caseArea);
+  const submitted = title.trim().length > 2 && (caseArea !== null || lawyer.practiceAreas.length === 0);
   const canPay = submitted && !paying && !paid;
 
   const pay = async () => {
     // TODO: open Razorpay checkout here first (needs a development build, not Expo Go).
     try {
-      await book.mutateAsync({ lawyerId: lawyer.id, title: title.trim(), description: description.trim() });
+      await book.mutateAsync({ lawyerId: lawyer.id, title: title.trim(), description: description.trim(), practiceArea: caseArea ?? undefined });
     } catch {
       return; // error text is shown under the button
     }
@@ -60,6 +64,28 @@ export default function BookCase() {
         style={styles.desc}
       />
 
+      {lawyer.practiceAreas.length > 1 && (
+        <View style={styles.card}>
+          <Text style={styles.eyebrow}>AREA OF LAW</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm }}>
+            {lawyer.practiceAreas.map((a) => {
+              const on = caseArea === a;
+              return (
+                <Pressable
+                  key={a}
+                  disabled={paid}
+                  onPress={() => setArea(a)}
+                  style={{ borderWidth: 1, borderColor: on ? C.text : C.cardBorder, backgroundColor: on ? C.text : "transparent", borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+                  <Text style={{ color: on ? "#000" : C.text, fontSize: 13 }}>
+                    {a} · {formatMoney(feeForArea(lawyer, a))}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
       <View style={styles.card}>
         <View style={styles.lawyerRow}>
           <View style={styles.square}>
@@ -79,7 +105,7 @@ export default function BookCase() {
 
       <View style={styles.card}>
         <Text style={styles.eyebrow}>ONE-TIME FEE</Text>
-        <Text style={styles.fee}>{formatMoney(lawyer.fee)}</Text>
+        <Text style={styles.fee}>{caseArea || !lawyer.practiceAreas.length ? formatMoney(fee) : "Pick an area"}</Text>
         <View style={styles.track}>
           <View style={[styles.bar, { width: paid ? "100%" : "92%" }]} />
         </View>
@@ -95,7 +121,7 @@ export default function BookCase() {
         disabled={!canPay}
         style={({ pressed }) => [styles.pay, (!canPay || pressed) && { opacity: canPay ? 0.85 : 0.4 }]}>
         <Text style={styles.payText}>
-          {paid ? "Payment secured ✓" : paying ? "Processing…" : `Pay ${formatMoney(lawyer.fee)}`}
+          {paid ? "Payment secured ✓" : paying ? "Processing…" : `Pay ${formatMoney(fee)}`}
         </Text>
       </Pressable>
       {book.error && <Text style={styles.error}>Couldn't book the case. Check your connection and try again.</Text>}

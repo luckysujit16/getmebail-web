@@ -72,7 +72,10 @@ export type LawyerProfile = ClientProfile & {
   barCouncilNo: string;
   practiceAreas: string[];
   experience: number;
+  /** Default case fee (the lowest of areaFees). */
   fee: number;
+  /** Case fee for each practice area. */
+  areaFees: Record<string, number>;
   serviceCharge: number;
   languages?: string;
   bio?: string;
@@ -155,7 +158,7 @@ export function useCases() {
 export function useBookCase() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { lawyerId: string; title: string; description: string }) =>
+    mutationFn: async (input: { lawyerId: string; title: string; description: string; practiceArea?: string }) =>
       (await api.post<Case>("/cases/", input)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cases"] }),
   });
@@ -176,11 +179,56 @@ export type LawyerCase = {
 };
 
 /** The signed-in lawyer's profile (with approval status) and the cases booked with them. */
+/** A client our team assigned to this lawyer. Shown once the client has paid the aggregator fee. */
+export type LawyerClient = {
+  requestId: number;
+  clientName: string;
+  clientPhone: string;
+  clientEmail: string;
+  practiceArea: string;
+  city: string;
+  court: string;
+  courtName: string;
+  details: string;
+  handling: Handling | null;
+  caseFee: number;
+  youReceive: number;
+  assignedAt: string | null;
+  paidAt: string | null;
+};
+
+/** Lawyer edits their own profile or fees. Name, mobile and Bar Council number can't be changed. */
+export type LawyerUpdate = Partial<{
+  title: string;
+  city: string;
+  email: string;
+  experience: number;
+  languages: string;
+  education: string;
+  responseTime: string;
+  bio: string;
+  practiceAreas: string[];
+  areaFees: Record<string, number>;
+  serviceCharge: number;
+}>;
+
+export function useUpdateLawyer() {
+  return useMutation({
+    mutationFn: async (input: LawyerUpdate) => (await api.post<{ lawyer: LawyerAccount }>("/lawyer/me/", input)).data.lawyer,
+    onSuccess: (lawyer) => {
+      useSession.getState().setAccount({ role: "lawyer", lawyer });
+      void queryClient.invalidateQueries({ queryKey: ["lawyer-home"] });
+    },
+  });
+}
+
 export function useLawyerHome() {
   return useQuery({
     queryKey: ["lawyer-home"],
     queryFn: async () => {
-      const data = (await api.get<{ lawyer: LawyerAccount; cases: LawyerCase[] }>("/lawyer/me/")).data;
+      const data = (
+        await api.get<{ lawyer: LawyerAccount; cases: LawyerCase[]; clients?: LawyerClient[]; waiting?: number }>("/lawyer/me/")
+      ).data;
       useSession.getState().setAccount({ role: "lawyer", lawyer: data.lawyer });
       return data;
     },

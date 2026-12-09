@@ -28,8 +28,8 @@ export default function Home() {
   }
 
   const all = enquiries.data ?? [];
-  // Once our team assigns a lawyer, the request moves to the My Cases tab.
-  const list = all.filter((e) => !e.lawyerAssigned);
+  // Once the client pays the aggregator fee, the request moves to the My Cases tab.
+  const list = all.filter((e) => !(e.lawyerAssigned && e.aggregatorPaymentStatus === "paid"));
   const movedCount = all.length - list.length;
   const showForm = mode === "form" || (mode === "auto" && all.length === 0);
 
@@ -65,7 +65,7 @@ export default function Home() {
         <View>
           <Text style={styles.eyebrow}>WELCOME{client?.name ? `, ${client.name.split(" ")[0].toUpperCase()}` : ""}</Text>
           <Text style={styles.h1}>Your case requests</Text>
-          <Text style={styles.body}>Requests waiting for a lawyer, newest first.</Text>
+          <Text style={styles.body}>All your open requests, newest first.</Text>
         </View>
       )}
 
@@ -73,9 +73,9 @@ export default function Home() {
       {movedCount > 0 && (
         <View style={styles.card}>
           <Text style={styles.h2}>
-            {movedCount === 1 ? "1 request has" : `${movedCount} requests have`} a lawyer assigned
+            {movedCount === 1 ? "1 case is" : `${movedCount} cases are`} in My Cases
           </Text>
-          <Text style={styles.body}>{list.length ? "You'll find them in My Cases." : "No other open requests. You'll find your lawyer in My Cases."}</Text>
+          <Text style={styles.body}>{list.length ? "Your lawyer's details are there." : "No other open requests. Your lawyer's details are in My Cases."}</Text>
           <Button title="Go to My Cases" variant="outline" onPress={() => router.push("/cases")} />
         </View>
       )}

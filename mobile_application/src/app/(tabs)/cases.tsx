@@ -38,10 +38,10 @@ export default function Cases() {
     );
   }
 
-  // Requests our team has assigned a lawyer to show first, newest on top.
+  // A request shows here only once the client has paid the aggregator fee for the assigned lawyer.
   const rows: Row[] = [
     ...(enquiries.data ?? [])
-      .filter((e) => e.lawyerAssigned)
+      .filter((e) => e.lawyerAssigned && e.aggregatorPaymentStatus === "paid")
       .map((e) => ({ kind: "assigned" as const, key: `e${e.id}`, enquiry: e })),
     ...(cases.data ?? []).map((c) => ({ kind: "case" as const, key: `c${c.id}`, item: c })),
   ];
@@ -50,7 +50,7 @@ export default function Cases() {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyTitle}>No cases yet</Text>
-        <Text style={styles.emptyBody}>Once our team assigns a lawyer to your request, it will show up here.</Text>
+        <Text style={styles.emptyBody}>Once you pay the aggregator fee for your assigned lawyer, your case will show up here.</Text>
         <Button title="Go to my requests" variant="outline" onPress={() => router.push("/")} />
       </View>
     );

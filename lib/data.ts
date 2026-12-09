@@ -1,7 +1,7 @@
 // Database queries shared by the website pages and the /api routes (server-side only).
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { pool } from "./db";
-import { rankedLawyers, type Lawyer } from "./lawyers";
+import { feeForArea, parseAreaFees, rankedLawyers, type Lawyer } from "./lawyers";
 import { splitFee } from "./commission";
 
 // MariaDB (XAMPP) returns JSON columns as text; MySQL 8 returns objects.
@@ -19,7 +19,8 @@ export function toLawyer(r: RowDataPacket): Lawyer {
     rating: r.rating,
     reviews: r.reviews,
     casesHandled: r.cases_handled,
-    fee: r.fee,
+    fee: Number(r.fee),
+    areaFees: parseAreaFees(r.area_fees),
     commission: r.service_charge_pct,
     languages: json(r.languages),
     bio: r.bio ?? "",
@@ -82,11 +83,19 @@ export class NotFoundError extends Error {}
  * The fee and aggregator service charge come from the database, never from the client,
  * and the split is frozen on the case so later rate changes don't affect it.
  */
-export async function createCase(input: { clientId: number; lawyerId: string; title: string; description?: string }): Promise<CaseRecord> {
+export async function createCase(input: {
+  clientId: number;
+  lawyerId: string;
+  title: string;
+  description?: string;
+  /** Area of law of the case. The lawyer's fee for that area is charged. */
+  practiceArea?: string;
+}): Promise<CaseRecord> {
   const lawyer = await findLawyer(input.lawyerId);
   if (!lawyer) throw new NotFoundError("Lawyer not found");
 
-  const split = splitFee(lawyer.fee, lawyer.commission);
+  const area = input.practiceArea && lawyer.practiceAreas.includes(input.practiceArea) ? input.practiceArea : undefined;
+  const split = splitFee(feeForArea(lawyer, area), lawyer.commission);
   const caseNo = `GMB-${Date.now().toString().slice(-8)}`;
 
   const conn: PoolConnection = await pool.getConnection();

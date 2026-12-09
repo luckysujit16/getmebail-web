@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LAWYER_STATUSES, listLawyersAdmin } from "@/lib/adminData";
 import { formatMoney, tierFor } from "@/lib/commission";
+import { feeForArea } from "@/lib/lawyers";
 import { changeLawyerStatus } from "../../actions";
 import { pageParam } from "@/lib/pagination";
 import ActionForm, { SubmitButton } from "../../_state/ActionForm";
@@ -48,7 +49,14 @@ export default async function AdminLawyers({ searchParams }: Props) {
                   <p className="text-xs text-white/40">{[l.phone, l.email].filter(Boolean).join(" · ")}</p>
                 </td>
                 <td className={td}>{l.city}</td>
-                <td className={td}>{formatMoney(l.fee)}</td>
+                <td className={td}>
+                  {(() => {
+                    const fees = l.practiceAreas.map((a) => feeForArea(l, a));
+                    const lo = fees.length ? Math.min(...fees) : l.fee;
+                    const hi = fees.length ? Math.max(...fees) : l.fee;
+                    return lo === hi ? formatMoney(lo) : `${formatMoney(lo)} – ${formatMoney(hi)}`;
+                  })()}
+                </td>
                 <td className={td}>
                   {l.serviceCharge}% <span className="text-xs text-white/50">· {tierFor(l.serviceCharge).name}</span>
                 </td>
