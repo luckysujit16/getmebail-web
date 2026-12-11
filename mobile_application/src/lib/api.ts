@@ -195,6 +195,7 @@ export type LawyerClient = {
   youReceive: number;
   assignedAt: string | null;
   paidAt: string | null;
+  progress?: Progress | null;
 };
 
 /** Lawyer edits their own profile or fees. Name, mobile and Bar Council number can't be changed. */
@@ -297,6 +298,8 @@ export type Enquiry = {
   aggregatorPaymentStatus: "unpaid" | "paid";
   status: EnquiryStatus;
   createdAt: string;
+  /** Case progress once the aggregator fee is paid. */
+  progress?: Progress | null;
 };
 
 export const ENQUIRY_STATUS_LABEL: Record<EnquiryStatus, string> = {
@@ -373,4 +376,242 @@ export function useSaveReview(enquiryId: number) {
       (await api.post<{ stars: number; comment: string; rating: number; reviews: number }>(`/enquiries/${enquiryId}/reviews/`, input)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["assigned", enquiryId] }),
   });
+}
+
+// ---------- Case flow after the aggregator fee (Vakalatnama, application draft, dates, escrow, hearings) ----------
+
+export type FlowStage = "vakalatnama" | "application" | "dates" | "hearing" | "closed";
+export type EscrowStatus = "none" | "due" | "held" | "release_due" | "released" | "refunded";
+
+/** Short progress shown on case cards. */
+export type Progress = {
+  mode: "getmebail" | "direct";
+  stage: FlowStage;
+  stageLabel: string;
+  nextHearing: string | null;
+  outcome: "granted" | "rejected" | null;
+  archived: boolean;
+  action: string | null;
+};
+
+export type FileLink = { id: number; name: string; mime: string; size: number; createdAt: string; url: string };
+
+export const REASONS = {
+  judge_absent: "Judge absent",
+  pp_absent: "PP absent",
+  io_absent: "IO absent",
+  say_not_filed: "Say not filed",
+  court_busy: "Court was busy",
+  other: "Any other",
+} as const;
+export type Reason = keyof typeof REASONS;
+export const OUTCOME_LABEL = { granted: "Bail granted", rejected: "Bail rejected", next_date: "Next date given" } as const;
+
+export type CaseDate = {
+  id: number;
+  kind: "filing" | "hearing";
+  date: string;
+  time: string | null;
+  label: string;
+  status: "scheduled" | "done" | "not_done" | "replaced";
+  outcome: keyof typeof OUTCOME_LABEL | null;
+  reason: Reason | null;
+  reasonLabel: string | null;
+  reasonText: string | null;
+  updatedAt: string | null;
+};
+
+export type Draft = {
+  id: number;
+  version: number;
+  note: string;
+  status: "pending" | "changes_requested" | "approved";
+  clientComment: string;
+  reviewedAt: string | null;
+  createdAt: string;
+  file: FileLink | null;
+};
+
+export type VakalatnamaDetails = { caseNumber: string; policeStation: string; clientRole: string; opposingParty: string };
+
+export type Flow = {
+  enquiryId: number;
+  mode: "getmebail" | "direct";
+  stage: FlowStage;
+  stageLabel: string;
+  practiceArea: string;
+  city: string;
+  court: string;
+  courtName: string;
+  details: string;
+  client: { name: string; phone: string; email: string };
+  lawyer: { id: string; name: string; phone: string; title: string };
+  vakalatnama: {
+    status: "not_sent" | "sent" | "signed" | "failed";
+    details: VakalatnamaDetails | null;
+    sentAt: string | null;
+    signedAt: string | null;
+    signerName: string | null;
+    provider: string | null;
+    file: FileLink | null;
+    signedFile: FileLink | null;
+  };
+  drafts: Draft[];
+  filingDate: string | null;
+  dates: CaseDate[];
+  nextHearing: CaseDate | null;
+  hearingToUpdate: CaseDate | null;
+  payment: { caseFee: number | null; escrowStatus: EscrowStatus; escrowLabel: string; paidAt: string | null; lawyerPayout?: number | null };
+  outcome: "granted" | "rejected" | null;
+  closedAt: string | null;
+  events: { actor: string; text: string; createdAt: string }[];
+};
+
+const refreshLists = () => {
+  void queryClient.invalidateQueries({ queryKey: ["enquiries"] });
+  void queryClient.invalidateQueries({ queryKey: ["lawyer-home"] });
+  void queryClient.invalidateQueries({ queryKey: ["calendar"] });
+  void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+  void queryClient.invalidateQueries({ queryKey: ["lawyer-pending"] });
+};
+
+/** Client: the case progress for one request. */
+export function useClientFlow(id: number) {
+  return useQuery({
+    queryKey: ["flow", "client", id],
+    queryFn: async () => (await api.get<Flow>(`/enquiries/${id}/flow/`)).data,
+    enabled: id > 0,
+    staleTime: 0,
+  });
+}
+
+/** Client actions: sign (returns the eSign link), review the draft, pay the case fee into escrow. */
+export function useClientFlowAction(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      input: { action: "sign" } | { action: "review"; draftId: number; approve: boolean; comment?: string } | { action: "pay" },
+    ) => (await api.post<Flow | { url: string; provider: string }>(`/enquiries/${id}/flow/`, input)).data,
+    onSuccess: (data) => {
+      if ("enquiryId" in data) qc.setQueryData(["flow", "client", id], data);
+      refreshLists();
+    },
+  });
+}
+
+/** Lawyer: the case for one of their clients. */
+export function useLawyerFlow(id: number) {
+  return useQuery({
+    queryKey: ["flow", "lawyer", id],
+    queryFn: async () => (await api.get<Flow>(`/lawyer/cases/${id}/`)).data,
+    enabled: id > 0,
+    staleTime: 0,
+  });
+}
+
+export type LawyerFlowInput =
+  | ({ action: "vakalatnama" } & Partial<VakalatnamaDetails>)
+  | { action: "dates"; filingDate?: string; hearingDate: string; hearingTime: string }
+  | {
+      action: "hearing";
+      done: boolean;
+      outcome?: "granted" | "rejected" | "next_date";
+      reason?: Reason;
+      reasonText?: string;
+      nextDate?: string;
+      nextTime?: string;
+    }
+  | { action: "dismiss"; reason: string };
+
+export function useLawyerFlowAction(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: LawyerFlowInput) => (await api.post<Flow | { ok: true }>(`/lawyer/cases/${id}/`, input)).data,
+    onSuccess: (data) => {
+      if ("enquiryId" in data) qc.setQueryData(["flow", "lawyer", id], data);
+      refreshLists();
+    },
+  });
+}
+
+/** A picked file: on phones a local uri, in the browser a File object. */
+export type PickedFile = { uri: string; name: string; mimeType?: string; file?: Blob };
+
+/** Lawyer uploads the application draft (PDF or Word). */
+export function useUploadDraft(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, note }: { file: PickedFile; note: string }) => {
+      const form = new FormData();
+      if (file.file) form.append("file", file.file, file.name);
+      else form.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
+      form.append("note", note);
+      return (
+        await api.post<Flow>(`/lawyer/cases/${id}/draft/`, form, {
+          headers: { "Content-Type": "multipart/form-data" },
+          timeout: 60000,
+          transformRequest: (d) => d,
+        })
+      ).data;
+    },
+    onSuccess: (data) => {
+      qc.setQueryData(["flow", "lawyer", id], data);
+      refreshLists();
+    },
+  });
+}
+
+/** Direct-deal cases where we still need the lawyer's dates or result (shown when the lawyer opens the app). */
+export type PendingUpdate = { enquiryId: number; clientName: string; practiceArea: string; why: string };
+export function usePendingUpdates(enabled = true) {
+  return useQuery({
+    queryKey: ["lawyer-pending"],
+    queryFn: async () => (await api.get<PendingUpdate[]>("/lawyer/pending/")).data,
+    enabled,
+    staleTime: 0,
+  });
+}
+
+export type CalendarEvent = {
+  id: number;
+  enquiryId: number;
+  kind: "filing" | "hearing";
+  date: string;
+  time: string | null;
+  title: string;
+  where: string;
+  status: CaseDate["status"];
+  googleUrl: string;
+};
+
+/** Filing and hearing dates for the signed-in client or lawyer. Lawyers also get a feed link for Google Calendar. */
+export function useCalendar(enabled = true) {
+  return useQuery({
+    queryKey: ["calendar"],
+    queryFn: async () => (await api.get<{ events: CalendarEvent[]; feedUrl?: string }>("/calendar/")).data,
+    enabled,
+  });
+}
+
+export type Alert = { id: number; enquiryId: number | null; title: string; body: string; read: boolean; createdAt: string };
+
+export function useAlerts(enabled = true) {
+  return useQuery({
+    queryKey: ["alerts"],
+    queryFn: async () => (await api.get<{ alerts: Alert[]; unread: number }>("/alerts/")).data,
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkAlertsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await api.post("/alerts/")).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
+  });
+}
+
+export async function savePushToken(token: string) {
+  await api.post("/push-token/", { token });
 }

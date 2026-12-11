@@ -39,11 +39,13 @@ export default function Cases() {
   }
 
   // A request shows here only once the client has paid the aggregator fee for the assigned lawyer.
-  const rows: Row[] = [
-    ...(enquiries.data ?? [])
-      .filter((e) => e.lawyerAssigned && e.aggregatorPaymentStatus === "paid")
-      .map((e) => ({ kind: "assigned" as const, key: `e${e.id}`, enquiry: e })),
+  // Closed cases (bail granted / rejected) go to Case history at the bottom.
+  const paid = (enquiries.data ?? []).filter((e) => e.lawyerAssigned && e.aggregatorPaymentStatus === "paid");
+  const rows: (Row | { kind: "header"; key: string })[] = [
+    ...paid.filter((e) => !e.progress?.archived).map((e) => ({ kind: "assigned" as const, key: `e${e.id}`, enquiry: e })),
     ...(cases.data ?? []).map((c) => ({ kind: "case" as const, key: `c${c.id}`, item: c })),
+    ...(paid.some((e) => e.progress?.archived) ? [{ kind: "header" as const, key: "history" }] : []),
+    ...paid.filter((e) => e.progress?.archived).map((e) => ({ kind: "assigned" as const, key: `e${e.id}`, enquiry: e })),
   ];
 
   if (!rows.length) {
@@ -66,7 +68,15 @@ export default function Cases() {
         cases.refetch();
         enquiries.refetch();
       }}
-      renderItem={({ item }) => (item.kind === "assigned" ? <AssignedCard e={item.enquiry} /> : <CaseCard item={item.item} />)}
+      renderItem={({ item }) =>
+        item.kind === "header" ? (
+          <Text style={[styles.id, { marginTop: S.md, letterSpacing: 2 }]}>CASE HISTORY</Text>
+        ) : item.kind === "assigned" ? (
+          <AssignedCard e={item.enquiry} />
+        ) : (
+          <CaseCard item={item.item} />
+        )
+      }
     />
   );
 }
@@ -75,13 +85,15 @@ function AssignedCard({ e }: { e: Enquiry }) {
   const paid = e.aggregatorPaymentStatus === "paid";
   const assigned = useAssignedLawyer(e.id, paid);
   const lawyer = assigned.data?.lawyer;
-  const open = () => router.push({ pathname: "/matches/[id]", params: { id: String(e.id) } });
+  const open = () =>
+    paid ? router.push({ pathname: "/case/[id]", params: { id: String(e.id) } }) : router.push({ pathname: "/matches/[id]", params: { id: String(e.id) } });
+  const p = e.progress;
 
   return (
     <Pressable onPress={open} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
       <View style={styles.row}>
         <Text style={styles.id}>REQUEST #{e.id}</Text>
-        <Text style={styles.status}>Lawyer assigned</Text>
+        <Text style={styles.status}>{p ? (p.outcome ? (p.outcome === "granted" ? "Bail granted" : "Bail rejected") : p.stageLabel) : "Lawyer assigned"}</Text>
       </View>
       <Text style={styles.title}>{e.practiceArea}</Text>
       <Text style={styles.sub}>
@@ -100,6 +112,15 @@ function AssignedCard({ e }: { e: Enquiry }) {
             </Pressable>
           ) : null}
         </View>
+      ) : null}
+      {paid ? (
+        p ? (
+        <View style={{ marginTop: S.sm, gap: 4 }}>
+          {p.nextHearing && !p.archived ? <Text style={styles.sub}>Next hearing: {p.nextHearing}</Text> : null}
+          {p.action ? <Text style={styles.action}>● {p.action}</Text> : null}
+          <Text style={styles.openText}>Open case →</Text>
+        </View>
+        ) : null
       ) : (
         <View style={styles.box}>
           <Text style={styles.sub}>
@@ -148,4 +169,6 @@ const styles = StyleSheet.create({
   lawyer: { color: C.text, fontSize: 17, fontWeight: "700" },
   call: { backgroundColor: C.accent, borderRadius: R.md, paddingVertical: 10, alignItems: "center" },
   callText: { color: "#000", fontWeight: "700" },
+  action: { color: "#facc15", fontSize: 13, fontWeight: "700" },
+  openText: { color: C.text, fontSize: 13, fontWeight: "700" },
 });

@@ -1,4 +1,5 @@
 // Pieces shared by the lawyer's tabs (Clients, Fees, Profile).
+import { router } from "expo-router";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { C, R, S } from "@/constants/theme";
@@ -53,6 +54,21 @@ export function ClientCard({ c }: { c: LawyerClient }) {
         </Pressable>
       ) : null}
       {c.clientEmail ? <Text style={ls.small}>Email: {c.clientEmail}</Text> : null}
+      {c.progress && (
+        <View style={ls.progress}>
+          <View style={ls.kv}>
+            <Text style={ls.key}>Case stage</Text>
+            <Text style={ls.val}>{c.progress.outcome ? (c.progress.outcome === "granted" ? "Bail granted" : "Bail rejected") : c.progress.stageLabel}</Text>
+          </View>
+          {c.progress.nextHearing && !c.progress.archived ? <KV k="Next hearing" v={c.progress.nextHearing} /> : null}
+          {c.progress.action ? <Text style={ls.action}>● {c.progress.action}</Text> : null}
+          <Pressable
+            onPress={() => router.push({ pathname: "/lawyer-case/[id]", params: { id: String(c.requestId) } })}
+            style={({ pressed }) => [ls.open, pressed && { opacity: 0.8 }]}>
+            <Text style={ls.openText}>Open case →</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -71,4 +87,8 @@ export const ls = StyleSheet.create({
   call: { backgroundColor: C.accent, borderRadius: R.md, paddingVertical: 12, alignItems: "center", marginTop: S.xs },
   callText: { color: "#000", fontWeight: "700" },
   status: { color: C.text, fontSize: 12, fontWeight: "700" },
+  progress: { borderTopWidth: 1, borderTopColor: C.cardBorder, paddingTop: S.md, gap: S.sm },
+  action: { color: "#facc15", fontSize: 13, fontWeight: "700" },
+  open: { borderWidth: 1, borderColor: C.borderStrong, borderRadius: R.md, paddingVertical: 10, alignItems: "center" },
+  openText: { color: C.text, fontWeight: "700" },
 });

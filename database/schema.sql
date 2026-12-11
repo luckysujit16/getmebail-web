@@ -196,3 +196,119 @@ CREATE TABLE IF NOT EXISTS reviews (
   KEY idx_reviews_lawyer (lawyer_id, status),
   CONSTRAINT chk_review_stars CHECK (stars BETWEEN 1 AND 5)
 );
+
+-- ---------- Case flow after the aggregator fee is paid (see lib/caseflow) ----------
+CREATE TABLE IF NOT EXISTS case_flows (
+  enquiry_id      INT UNSIGNED PRIMARY KEY,
+  lawyer_id       VARCHAR(64)  NOT NULL,
+  client_id       INT UNSIGNED NOT NULL,
+  mode            ENUM('getmebail','direct') NOT NULL,
+  stage           ENUM('vakalatnama','application','dates','hearing','closed') NOT NULL DEFAULT 'vakalatnama',
+  vk_status       ENUM('not_sent','sent','signed','failed') NOT NULL DEFAULT 'not_sent',
+  vk_details      TEXT NULL,
+  vk_file_id      INT UNSIGNED NULL,
+  vk_signed_file_id INT UNSIGNED NULL,
+  vk_provider     VARCHAR(30)  NULL,
+  vk_provider_ref VARCHAR(120) NULL,
+  vk_sign_url     VARCHAR(500) NULL,
+  vk_signer_name  VARCHAR(160) NULL,
+  vk_sent_at      DATETIME NULL,
+  vk_signed_at    DATETIME NULL,
+  filing_date     VARCHAR(10)  NULL,
+  case_fee        INT UNSIGNED NULL,
+  lawyer_payout   INT UNSIGNED NULL,
+  escrow_status   ENUM('none','due','held','release_due','released','refunded') NOT NULL DEFAULT 'none',
+  escrow_paid_at  DATETIME NULL,
+  escrow_released_at DATETIME NULL,
+  outcome         ENUM('granted','rejected') NULL,
+  closed_at       DATETIME NULL,
+  alert_dismissed_at DATETIME NULL,
+  alert_dismiss_reason VARCHAR(300) NULL,
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_flows_lawyer (lawyer_id, stage),
+  KEY idx_flows_client (client_id)
+);
+
+CREATE TABLE IF NOT EXISTS case_files (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id  INT UNSIGNED NOT NULL,
+  kind        ENUM('vakalatnama','vakalatnama_signed','application') NOT NULL,
+  name        VARCHAR(200) NOT NULL,
+  mime        VARCHAR(120) NOT NULL,
+  size        INT UNSIGNED NOT NULL,
+  path        VARCHAR(300) NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_case_files (enquiry_id)
+);
+
+CREATE TABLE IF NOT EXISTS case_drafts (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id  INT UNSIGNED NOT NULL,
+  version     SMALLINT UNSIGNED NOT NULL,
+  file_id     INT UNSIGNED NOT NULL,
+  note        VARCHAR(1000) NULL,
+  status      ENUM('pending','changes_requested','approved') NOT NULL DEFAULT 'pending',
+  client_comment VARCHAR(2000) NULL,
+  reviewed_at DATETIME NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_case_drafts (enquiry_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS case_dates (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id  INT UNSIGNED NOT NULL,
+  kind        ENUM('filing','hearing') NOT NULL,
+  date        VARCHAR(10) NOT NULL,
+  time        VARCHAR(5)  NULL,
+  status      ENUM('scheduled','done','not_done','replaced') NOT NULL DEFAULT 'scheduled',
+  outcome     ENUM('granted','rejected','next_date') NULL,
+  reason      VARCHAR(40) NULL,
+  reason_text VARCHAR(500) NULL,
+  updated_at  DATETIME NULL,
+  remind_before_sent TINYINT(1) NOT NULL DEFAULT 0,
+  remind_day_sent    TINYINT(1) NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_case_dates (enquiry_id),
+  KEY idx_case_dates_date (status, date)
+);
+
+CREATE TABLE IF NOT EXISTS case_events (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id  INT UNSIGNED NOT NULL,
+  actor       ENUM('client','lawyer','admin','system') NOT NULL,
+  text        VARCHAR(500) NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_case_events (enquiry_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS lawyer_case_results (
+  enquiry_id  INT UNSIGNED PRIMARY KEY,
+  lawyer_id   VARCHAR(64) NOT NULL,
+  result      ENUM('win','loss') NOT NULL,
+  mode        ENUM('getmebail','direct') NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_results_lawyer (lawyer_id)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  role        ENUM('client','lawyer') NOT NULL,
+  user_ref    VARCHAR(64)  NOT NULL,
+  enquiry_id  INT UNSIGNED NULL,
+  title       VARCHAR(160) NOT NULL,
+  body        VARCHAR(500) NOT NULL,
+  read_at     DATETIME NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_notifications_user (role, user_ref, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  token       VARCHAR(200) PRIMARY KEY,
+  role        ENUM('client','lawyer') NOT NULL,
+  user_ref    VARCHAR(64)  NOT NULL,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_push_user (role, user_ref)
+);
+
+ALTER TABLE lawyers ADD COLUMN calendar_token CHAR(32) NULL;

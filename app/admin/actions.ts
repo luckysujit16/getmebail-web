@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionResult";
 import { assignLawyer, deleteEnquiry, ENQUIRY_STATUSES, setEnquiryBudget, setEnquiryStatus, type EnquiryStatus } from "@/lib/enquiries";
+import { setEscrow } from "@/lib/caseflow/flow";
 import { REVIEW_STATUSES, setReviewStatus, type ReviewStatus } from "@/lib/reviews";
 import { MAX_FEE_SETTING, setConsultationFee } from "@/lib/settings";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/adminAuth";
@@ -307,5 +308,22 @@ export async function assignLawyerToEnquiry(form: FormData): Promise<ActionResul
     revalidatePath("/admin", "layout");
     const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
     return `${result.lawyerName} assigned to request #${id}. Client pays ${inr(result.aggregatorFee)} (personally) or ${inr(result.aggregatorFee * 2)} (through GetMeBail).`;
+  });
+}
+
+/** Release the escrowed case fee to the lawyer after the result, or refund it to the client. */
+export async function changeEscrow(form: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const id = Number(str(form, "id"));
+    const to = str(form, "to");
+    if (!id || (to !== "released" && to !== "refunded")) fail("Pick release or refund.");
+    try {
+      await setEscrow(id, to as "released" | "refunded");
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not update the payment.");
+    }
+    revalidatePath("/admin", "layout");
+    return to === "released" ? `Case fee for request #${id} released to the lawyer.` : `Case fee for request #${id} refunded to the client.`;
   });
 }

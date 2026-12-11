@@ -10,6 +10,7 @@ import type { Lawyer } from "./lawyers";
 import { rankScore } from "./commission";
 import { getConsultationFee } from "./settings";
 import { myReviews, rememberShownLawyers, type MyReview } from "./reviews";
+import { progressFor, syncFlows, type Progress } from "./caseflow/flow";
 
 export const ENQUIRY_AREAS = [...PRACTICE_AREAS, "Other"] as const;
 export const COURTS = [
@@ -70,6 +71,8 @@ export type Enquiry = {
   aggregatorPaymentStatus: "unpaid" | "paid";
   status: EnquiryStatus;
   createdAt: string;
+  /** Case progress after the aggregator fee is paid (see lib/caseflow/flow.ts). */
+  progress?: Progress | null;
 };
 
 function budgetRange(budget: unknown, range: unknown) {
@@ -103,8 +106,11 @@ const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
 export async function listEnquiries(clientId: number): Promise<Enquiry[]> {
   await ensureSchema();
+  await syncFlows({ clientId });
   const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM enquiries WHERE client_id = ? ORDER BY created_at DESC", [clientId]);
-  return rows.map(toEnquiry);
+  const list = rows.map(toEnquiry);
+  const progress = await progressFor("client", list.filter((e) => e.aggregatorPaymentStatus === "paid").map((e) => e.id));
+  return list.map((e) => ({ ...e, progress: progress.get(e.id) ?? null }));
 }
 
 export async function createEnquiry(clientId: number, body: Record<string, unknown>): Promise<Enquiry> {
@@ -181,6 +187,8 @@ export async function payAggregatorFee(clientId: number, id: number, handling: u
   );
   // The client can now review this lawyer.
   await rememberShownLawyers(id, [row.lawyer_id]);
+  // Starts the case flow (Vakalatnama for GetMeBail cases, date updates for direct deals) and alerts the lawyer.
+  await syncFlows({ enquiryId: id });
   return toEnquiry(await ownEnquiryRow(clientId, id));
 }
 
@@ -356,6 +364,7 @@ export type LawyerClient = {
   youReceive: number;
   assignedAt: string | null;
   paidAt: string | null;
+  progress: Progress | null;
 };
 
 /**
@@ -364,16 +373,18 @@ export type LawyerClient = {
  */
 export async function lawyerClients(lawyerId: string): Promise<{ clients: LawyerClient[]; waiting: number }> {
   await ensureSchema();
+  await syncFlows({ lawyerId });
   const [lr] = await pool.query<RowDataPacket[]>("SELECT * FROM lawyers WHERE id = ?", [lawyerId]);
   const lawyer = lr[0] ? toLawyer(lr[0]) : undefined;
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT e.*, c.name client_name, c.phone client_phone, c.email client_email
        FROM enquiries e LEFT JOIN clients c ON c.id = e.client_id
-      WHERE e.lawyer_id = ? AND e.status <> 'closed'
+      WHERE e.lawyer_id = ? AND (e.status <> 'closed' OR e.aggregator_payment_status = 'paid')
       ORDER BY COALESCE(e.aggregator_paid_at, e.assigned_at) DESC`,
     [lawyerId],
   );
   const paid = rows.filter((r) => r.aggregator_payment_status === "paid");
+  const progress = await progressFor("lawyer", paid.map((r) => r.id as number));
   const clients = paid.map((r): LawyerClient => {
     const e = toEnquiry(r);
     const caseFee = lawyer ? feeForArea(lawyer, e.practiceArea) : 0;
@@ -393,6 +404,7 @@ export async function lawyerClients(lawyerId: string): Promise<{ clients: Lawyer
       youReceive: Math.round(caseFee * (1 - pct / 100)),
       assignedAt: r.assigned_at ? new Date(r.assigned_at).toISOString() : null,
       paidAt: r.aggregator_paid_at ? new Date(r.aggregator_paid_at).toISOString() : null,
+      progress: progress.get(e.id) ?? null,
     };
   });
   return { clients, waiting: rows.length - paid.length };

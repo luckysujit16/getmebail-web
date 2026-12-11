@@ -1,8 +1,10 @@
 import { Tabs } from "expo-router/js-tabs";
 import { Text } from "react-native";
 
+import { AlertsBell } from "@/components/AlertsBell";
 import { Logo } from "@/components/Logo";
 import { C } from "@/constants/theme";
+import { useDeviceReminders } from "@/lib/reminders";
 
 function icon(glyph: string) {
   return function TabIcon({ color }: { color: unknown }) {
@@ -11,9 +13,12 @@ function icon(glyph: string) {
 }
 
 export default function TabLayout() {
+  // Reminders on this phone for filing and hearing dates, and push notifications from the server.
+  useDeviceReminders();
   return (
     <Tabs
       screenOptions={{
+        headerRight: () => <AlertsBell />,
         headerStyle: { backgroundColor: C.bg },
         headerTintColor: C.text,
         tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.cardBorder },

@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -112,6 +112,7 @@ function Unlocked({ enquiry, data }: { enquiry: Enquiry; data: ReturnType<typeof
       ) : (
         <Text style={styles.small}>Mobile number not available yet. Our team will share it.</Text>
       )}
+      <Button title="Open your case →" onPress={() => router.push({ pathname: "/case/[id]", params: { id: String(enquiry.id) } })} />
       <ReviewBox enquiryId={enquiry.id} lawyerId={l.id} lawyerName={l.name} review={l.myReview} />
     </>
   );
