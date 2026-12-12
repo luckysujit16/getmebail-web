@@ -60,6 +60,7 @@ export default async function CaseProgress({ searchParams }: Props) {
                   {r.mode === "getmebail" && r.caseFee != null ? (
                     <>
                       <p>{formatMoney(r.caseFee)}</p>
+                      <p className="text-xs text-white/50">Remaining {formatMoney(r.amountDue ?? 0)} (after {formatMoney(r.aggregatorPaid)} aggregator fee deducted)</p>
                       <p className="text-xs text-white/50">{ESCROW_LABEL[r.escrowStatus]}</p>
                     </>
                   ) : (

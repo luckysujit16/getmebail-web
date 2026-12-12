@@ -80,6 +80,14 @@ export default function LawyerCase() {
             <Text style={cs.val}>{formatMoney(f.payment.caseFee)}</Text>
           </View>
           <View style={cs.kv}>
+            <Text style={cs.key}>Aggregator fee deducted</Text>
+            <Text style={cs.val}>{formatMoney(f.payment.aggregatorPaid)}</Text>
+          </View>
+          <View style={cs.kv}>
+            <Text style={cs.key}>Client pays into escrow</Text>
+            <Text style={cs.val}>{formatMoney(f.payment.amountDue ?? 0)}</Text>
+          </View>
+          <View style={cs.kv}>
             <Text style={cs.key}>You receive</Text>
             <Text style={[cs.val, { fontWeight: "700" }]}>{formatMoney(f.payment.lawyerPayout ?? 0)}</Text>
           </View>
@@ -87,7 +95,7 @@ export default function LawyerCase() {
             <Text style={cs.key}>Status</Text>
             <Text style={cs.val}>{f.payment.escrowLabel}</Text>
           </View>
-          <Text style={cs.small}>GetMeBail holds the client's payment and releases it to you after you update the result.</Text>
+          <Text style={cs.small}>GetMeBail holds the client's payment and releases what you receive after you update the result.</Text>
         </View>
       )}
       <Timeline events={f.events} />

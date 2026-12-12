@@ -3,7 +3,8 @@
 // Through GetMeBail (mode "getmebail"):
 //   1. vakalatnama  Lawyer sends the Vakalatnama (our format + lawyer details). Client signs with Aadhaar eSign.
 //   2. application  Lawyer uploads the application draft. Client reads it, asks for changes or approves it.
-//   3. dates        Lawyer sets the filing date and hearing date. Client pays the full case fee, held in escrow.
+//   3. dates        Lawyer sets the filing date and hearing date. Client pays the rest of the case fee (case fee minus the
+//                   aggregator fee already paid), held in escrow.
 //   4. hearing      On the hearing date the lawyer reports what happened: bail granted / rejected / next date / not done.
 //   closed          Granted = +1 win, rejected = +1 loss (internal only). Case is archived; escrow can be released.
 //
@@ -117,7 +118,7 @@ type FlowRow = RowDataPacket & {
   stage: Stage;
 };
 
-const BASE = `SELECT f.*, e.practice_area, e.city, e.court, e.court_name, e.details, e.handling, e.aggregator_paid_at,
+const BASE = `SELECT f.*, e.aggregator_fee, e.practice_area, e.city, e.court, e.court_name, e.details, e.handling, e.aggregator_paid_at,
                      c.name client_name, c.phone client_phone, c.email client_email,
                      l.name lawyer_name, l.phone lawyer_phone, l.email lawyer_email, l.title lawyer_title, l.city lawyer_city,
                      l.bar_council_no, l.fee lawyer_fee, l.area_fees lawyer_area_fees, l.service_charge_pct
@@ -240,11 +241,26 @@ export type FlowView = {
   nextHearing: CaseDate | null;
   /** The hearing the lawyer must report on now (its date has come), if any. */
   hearingToUpdate: CaseDate | null;
-  payment: { caseFee: number | null; escrowStatus: EscrowStatus; escrowLabel: string; paidAt: string | null; lawyerPayout?: number | null };
+  payment: {
+    /** The lawyer's full case fee. */
+    caseFee: number | null;
+    /** 1x aggregator fee, deducted from the case fee. */
+    aggregatorPaid: number;
+    /** What the client pays now into escrow: caseFee - aggregatorPaid. */
+    amountDue: number | null;
+    escrowStatus: EscrowStatus;
+    escrowLabel: string;
+    paidAt: string | null;
+    lawyerPayout?: number | null;
+  };
   outcome: "granted" | "rejected" | null;
   closedAt: string | null;
   events: { actor: string; text: string; createdAt: string }[];
 };
+
+/** What the client still owes: the case fee minus the 1x aggregator fee (even if they paid 2x for GetMeBail handling). Never below 0. */
+export const remainingDue = (caseFee: number | null | undefined, aggregatorPaid: number | null | undefined) =>
+  caseFee == null ? null : Math.max(0, Number(caseFee) - Number(aggregatorPaid ?? 0));
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
@@ -332,6 +348,8 @@ async function buildView(f: FlowRow, origin: string, forRole: "client" | "lawyer
     hearingToUpdate: nextHearing && nextHearing.date <= today && stage === "hearing" ? nextHearing : null,
     payment: {
       caseFee: r.case_fee ?? null,
+      aggregatorPaid: Number(r.aggregator_fee ?? 0),
+      amountDue: remainingDue(r.case_fee, r.aggregator_fee),
       escrowStatus: r.escrow_status,
       escrowLabel: ESCROW_LABEL[r.escrow_status as EscrowStatus],
       paidAt: iso(r.escrow_paid_at),
@@ -389,7 +407,7 @@ export async function progressFor(role: "client" | "lawyer", ids: number[]): Pro
     if (role === "client") {
       if (f.stage === "vakalatnama" && f.vk_status === "sent") action = "Sign your Vakalatnama";
       else if (f.stage === "application" && draft === "pending") action = "Review your application draft";
-      else if (f.escrow_status === "due" && f.stage !== "closed") action = "Pay the case fee";
+      else if (f.escrow_status === "due" && f.stage !== "closed") action = "Pay the remaining case fee";
     } else {
       if (f.stage === "vakalatnama" && f.vk_status !== "sent") action = "Send the Vakalatnama";
       else if (f.stage === "application" && (!draft || draft === "changes_requested")) action = draft ? "Client asked for changes" : "Upload the application draft";
@@ -589,11 +607,12 @@ export async function reviewDraft(clientId: number, enquiryId: number, body: Rec
   return flowForClient(clientId, enquiryId, origin);
 }
 
-// ---------- Step 3: Filing and hearing dates, full payment into escrow ----------
+// ---------- Step 3: Filing and hearing dates, remaining fee into escrow ----------
 
 /**
  * Lawyer sets (or changes) the filing date and the next hearing date and time.
- * The first time, the case fee is frozen and the client is asked to pay it into escrow (GetMeBail cases).
+ * The first time, the case fee is frozen and the client is asked to pay the rest of it (case fee minus the aggregator fee
+ * already paid) into escrow (GetMeBail cases).
  */
 export async function setDates(lawyerId: string, enquiryId: number, body: Record<string, unknown>, origin: string) {
   const f = await lawyerFlowRow(lawyerId, enquiryId);
@@ -630,16 +649,19 @@ export async function setDates(lawyerId: string, enquiryId: number, body: Record
   }
   if (!changes.length) return flowForLawyer(lawyerId, enquiryId, origin);
 
+  let due: number | null = null;
   if (f.stage === "dates") {
-    // First dates: freeze the fee and ask the client to pay it into escrow.
+    // First dates: freeze the fee and ask the client to pay the rest of it (minus the aggregator fee) into escrow.
     const fee = feeForArea({ fee: Number(f.lawyer_fee ?? 0), areaFees: parseAreaFees(f.lawyer_area_fees) }, f.practice_area);
     const payout = Math.round(fee * (1 - Number(f.service_charge_pct ?? 5) / 100));
-    await pool.query("UPDATE case_flows SET stage = 'hearing', case_fee = ?, lawyer_payout = ?, escrow_status = ? WHERE enquiry_id = ?", [
-      fee,
-      payout,
-      f.mode === "getmebail" ? "due" : "none",
-      enquiryId,
-    ]);
+    due = f.mode === "getmebail" ? remainingDue(fee, f.aggregator_fee) : null;
+    // Nothing left to pay (aggregator fee already covers the case fee): treat it as held straight away.
+    const escrow = f.mode !== "getmebail" ? "none" : due === 0 ? "held" : "due";
+    await pool.query(
+      `UPDATE case_flows SET stage = 'hearing', case_fee = ?, lawyer_payout = ?, escrow_status = ?, escrow_paid_at = ${escrow === "held" ? "NOW()" : "NULL"}
+        WHERE enquiry_id = ?`,
+      [fee, payout, escrow, enquiryId],
+    );
   }
   await event(enquiryId, "lawyer", `Lawyer ${f.stage === "dates" ? "added" : "updated"} ${changes.join(" and ")}.`);
   await notify(
@@ -647,13 +669,15 @@ export async function setDates(lawyerId: string, enquiryId: number, body: Record
     enquiryId,
     f.stage === "dates" ? "Dates added to your case" : "Your case dates changed",
     `${changes.join(" and ")[0].toUpperCase()}${changes.join(" and ").slice(1)}.${
-      f.stage === "dates" && f.mode === "getmebail" ? " Please pay the case fee to GetMeBail. We hold it safely until your result." : ""
+      f.stage === "dates" && f.mode === "getmebail" && due
+        ? ` Please pay the remaining case fee of Rs. ${due} to GetMeBail (your aggregator fee is already deducted). We hold it safely until your result.`
+        : ""
     }`,
   );
   return flowForLawyer(lawyerId, enquiryId, origin);
 }
 
-/** Client pays the full case fee to GetMeBail, held in escrow until the lawyer updates the result. Simulated until Razorpay. */
+/** Client pays the rest of the case fee (minus the aggregator fee already paid), held in escrow until the result. Simulated until Razorpay. */
 export async function payEscrow(clientId: number, enquiryId: number, origin: string) {
   const f = await clientFlowRow(clientId, enquiryId);
   if (f.mode !== "getmebail") throw new AuthError("This case is handled directly with your lawyer.");
@@ -662,12 +686,12 @@ export async function payEscrow(clientId: number, enquiryId: number, origin: str
     return flowForClient(clientId, enquiryId, origin);
   }
   await pool.query("UPDATE case_flows SET escrow_status = 'held', escrow_paid_at = NOW() WHERE enquiry_id = ? AND escrow_status = 'due'", [enquiryId]);
-  await event(enquiryId, "client", `Client paid the case fee (Rs. ${f.case_fee}) into escrow.`);
+  await event(enquiryId, "client", `Client paid the remaining case fee (Rs. ${remainingDue(f.case_fee, f.aggregator_fee)}) into escrow.`);
   await notify(
     { role: "lawyer", userRef: f.lawyer_id },
     enquiryId,
     "Case fee secured",
-    `${f.client_name} paid the case fee for request #${enquiryId}. GetMeBail holds it until you update the result.`,
+    `${f.client_name} paid the remaining case fee for request #${enquiryId}. GetMeBail holds it until you update the result.`,
   );
   return flowForClient(clientId, enquiryId, origin);
 }
@@ -872,6 +896,8 @@ export async function listFlowsAdmin(filter: { stage?: string; escrow?: string }
     vkStatus: r.vk_status as string,
     nextHearing: r.next_hearing ? formatDateTime(String(r.next_hearing).slice(0, 10), String(r.next_hearing).slice(11) || null) : null,
     caseFee: (r.case_fee ?? null) as number | null,
+    aggregatorPaid: Number(r.aggregator_fee ?? 0),
+    amountDue: remainingDue(r.case_fee, r.aggregator_fee),
     payout: (r.lawyer_payout ?? null) as number | null,
     escrowStatus: r.escrow_status as EscrowStatus,
     outcome: (r.outcome ?? null) as "granted" | "rejected" | null,
@@ -882,8 +908,12 @@ export async function listFlowsAdmin(filter: { stage?: string; escrow?: string }
 
 export async function setEscrow(enquiryId: number, to: "released" | "refunded") {
   await ensureSchema();
-  const [[f]] = await pool.query<RowDataPacket[]>("SELECT * FROM case_flows WHERE enquiry_id = ?", [enquiryId]);
+  const [[f]] = await pool.query<RowDataPacket[]>(
+    "SELECT f.*, e.aggregator_fee FROM case_flows f JOIN enquiries e ON e.id = f.enquiry_id WHERE f.enquiry_id = ?",
+    [enquiryId],
+  );
   if (!f) throw new Error("Case not found.");
+  const held = remainingDue(f.case_fee, f.aggregator_fee);
   const allowed = to === "released" ? ["release_due", "held"] : ["held", "release_due"];
   if (!allowed.includes(f.escrow_status)) throw new Error(`The case fee is "${ESCROW_LABEL[f.escrow_status as EscrowStatus]}", so it can't be ${to}.`);
   if (to === "released" && f.stage !== "closed") throw new Error("Release the fee only after the lawyer updates the result.");
@@ -892,8 +922,8 @@ export async function setEscrow(enquiryId: number, to: "released" | "refunded") 
     await event(enquiryId, "admin", `GetMeBail released Rs. ${f.lawyer_payout} to the lawyer.`);
     await notify({ role: "lawyer", userRef: f.lawyer_id }, enquiryId, "Payment released", `Rs. ${f.lawyer_payout} for request #${enquiryId} has been released to you.`);
   } else {
-    await event(enquiryId, "admin", `GetMeBail refunded the case fee (Rs. ${f.case_fee}) to the client.`);
-    await notify({ role: "client", userRef: f.client_id }, enquiryId, "Case fee refunded", `Your case fee of Rs. ${f.case_fee} has been refunded.`);
+    await event(enquiryId, "admin", `GetMeBail refunded the case fee paid into escrow (Rs. ${held}) to the client.`);
+    await notify({ role: "client", userRef: f.client_id }, enquiryId, "Case fee refunded", `The Rs. ${held} you paid into escrow has been refunded.`);
   }
 }
 

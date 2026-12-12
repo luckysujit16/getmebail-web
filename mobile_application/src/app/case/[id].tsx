@@ -110,7 +110,7 @@ function VakalatnamaCard({ f, onSigned }: { f: Flow; onSigned: () => void }) {
           {vk.status === "failed" && <Text style={cs.error}>The last signing didn't go through. Please try again.</Text>}
           {act.error && <Text style={cs.error}>{errorMessage(act.error)}</Text>}
           <Button title={act.isPending ? "Opening…" : "Sign with Aadhaar"} disabled={act.isPending} onPress={() => void sign()} />
-          {vk.provider === "mock" && <Text style={cs.small}>Test mode: use any name and the OTP 123456. Pull down to refresh after signing.</Text>}
+          {vk.provider === "mock" && <Text style={cs.small}>Test mode: use any name and the OTP 123456. This screen updates by itself once you've signed.</Text>}
         </>
       )}
       {vk.status === "signed" && (
@@ -182,28 +182,37 @@ function DraftCard({ f }: { f: Flow }) {
 function PaymentCard({ f }: { f: Flow }) {
   const act = useClientFlowAction(f.enquiryId);
   const due = f.payment.escrowStatus === "due";
+  const amount = f.payment.amountDue ?? 0;
+  const row = (k: string, v: string, bold?: boolean) => (
+    <View style={cs.kv}>
+      <Text style={bold ? [cs.body, { color: C.text, fontWeight: "700" }] : cs.key}>{k}</Text>
+      <Text style={bold ? { color: C.text, fontWeight: "800", fontSize: 17 } : cs.val}>{v}</Text>
+    </View>
+  );
   return (
     <View style={[cs.card, due && { borderColor: "#facc15" }]}>
-      <View style={cs.kv}>
-        <Text style={cs.h2}>Case fee</Text>
-        <Text style={{ color: C.text, fontWeight: "800", fontSize: 17 }}>{formatMoney(f.payment.caseFee ?? 0)}</Text>
-      </View>
+      <Text style={cs.h2}>Case fee</Text>
+      {row("Lawyer's case fee", formatMoney(f.payment.caseFee ?? 0))}
+      {row("Aggregator fee deducted", `− ${formatMoney(f.payment.aggregatorPaid)}`)}
+      {row(due ? "Remaining to pay" : "Remaining fee", formatMoney(amount), true)}
       {due ? (
         <>
           <Text style={cs.body}>
-            Pay your lawyer's fee to GetMeBail now. We hold it safely and pay your lawyer only after they update the result of your case.
+            Pay the remaining fee to GetMeBail now. We hold it safely and pay your lawyer only after they update the result of your case.
           </Text>
           {act.error && <Text style={cs.error}>{errorMessage(act.error)}</Text>}
-          <Button
-            title={act.isPending ? "Please wait…" : `Pay ${formatMoney(f.payment.caseFee ?? 0)}`}
-            disabled={act.isPending}
-            onPress={() => act.mutate({ action: "pay" })}
-          />
+          <Button title={act.isPending ? "Please wait…" : `Pay ${formatMoney(amount)}`} disabled={act.isPending} onPress={() => act.mutate({ action: "pay" })} />
           <Text style={cs.small}>Test mode: no money is charged yet.</Text>
         </>
       ) : (
         <Text style={cs.ok}>
-          {f.payment.escrowStatus === "held" ? "Paid. Held safely by GetMeBail until your result." : f.payment.escrowStatus === "refunded" ? "Refunded to you." : "Paid."}
+          {f.payment.escrowStatus === "refunded"
+            ? "Refunded to you."
+            : amount === 0
+              ? "Nothing more to pay."
+              : f.payment.escrowStatus === "held"
+                ? "Paid. Held safely by GetMeBail until your result."
+                : "Paid."}
         </Text>
       )}
     </View>

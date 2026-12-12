@@ -461,7 +461,18 @@ export type Flow = {
   dates: CaseDate[];
   nextHearing: CaseDate | null;
   hearingToUpdate: CaseDate | null;
-  payment: { caseFee: number | null; escrowStatus: EscrowStatus; escrowLabel: string; paidAt: string | null; lawyerPayout?: number | null };
+  payment: {
+    /** The lawyer's full case fee. */
+    caseFee: number | null;
+    /** 1x aggregator fee, deducted from the case fee. */
+    aggregatorPaid: number;
+    /** What the client pays now: case fee minus the aggregator fee. */
+    amountDue: number | null;
+    escrowStatus: EscrowStatus;
+    escrowLabel: string;
+    paidAt: string | null;
+    lawyerPayout?: number | null;
+  };
   outcome: "granted" | "rejected" | null;
   closedAt: string | null;
   events: { actor: string; text: string; createdAt: string }[];
@@ -482,6 +493,9 @@ export function useClientFlow(id: number) {
     queryFn: async () => (await api.get<Flow>(`/enquiries/${id}/flow/`)).data,
     enabled: id > 0,
     staleTime: 0,
+    // While the Vakalatnama is out for signing, check every few seconds so the screen updates (and the
+    // Sign button disappears) as soon as the client signs, without pulling down to refresh.
+    refetchInterval: (q) => (q.state.data?.vakalatnama.status === "sent" ? 4000 : false),
   });
 }
 
@@ -506,6 +520,9 @@ export function useLawyerFlow(id: number) {
     queryFn: async () => (await api.get<Flow>(`/lawyer/cases/${id}/`)).data,
     enabled: id > 0,
     staleTime: 0,
+    // While the Vakalatnama is out for signing, check every few seconds so the screen updates (and the
+    // Sign button disappears) as soon as the client signs, without pulling down to refresh.
+    refetchInterval: (q) => (q.state.data?.vakalatnama.status === "sent" ? 4000 : false),
   });
 }
 

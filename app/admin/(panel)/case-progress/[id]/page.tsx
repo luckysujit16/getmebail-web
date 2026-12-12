@@ -56,6 +56,8 @@ export default async function CaseProgressDetail({ params }: Props) {
           <section className="card p-5">
             <h2 className="mb-3 font-display text-lg font-bold">Case fee (escrow)</h2>
             <Row k="Case fee">{f.payment.caseFee != null ? formatMoney(f.payment.caseFee) : "Set when the lawyer adds the hearing date"}</Row>
+            <Row k="Aggregator fee deducted (1×)">{formatMoney(f.payment.aggregatorPaid)}</Row>
+            <Row k="Remaining paid into escrow">{f.payment.amountDue != null ? formatMoney(f.payment.amountDue) : "—"}</Row>
             <Row k="Lawyer receives">{f.payment.lawyerPayout != null ? formatMoney(f.payment.lawyerPayout) : "—"}</Row>
             <Row k="Status">{f.payment.escrowLabel}</Row>
             <Row k="Paid by client">{when(f.payment.paidAt)}</Row>
@@ -71,7 +73,7 @@ export default async function CaseProgressDetail({ params }: Props) {
                 <ActionForm action={changeEscrow}>
                   <input type="hidden" name="id" value={f.enquiryId} />
                   <input type="hidden" name="to" value="refunded" />
-                  <SubmitButton className="btn-outline !px-4 !py-2 text-sm">Refund client</SubmitButton>
+                  <SubmitButton className="btn-outline !px-4 !py-2 text-sm">Refund {formatMoney(f.payment.amountDue ?? 0)} to client</SubmitButton>
                 </ActionForm>
               </div>
             )}
